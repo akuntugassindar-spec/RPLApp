@@ -147,6 +147,9 @@ app.use('/api/payments', paymentRoutes);
 
 app.use('/api/layanan', layananRoutes);
 
+// Kompatibilitas rute admin: /api/admin/layanan dan /api/admin/layanan/:id
+app.use('/api/admin/layanan', layananRoutes);
+
 app.use('/api/detail-layanan', detailLayananRoutes);
 
 
