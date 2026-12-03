@@ -1372,9 +1372,13 @@ const updateStatusLayanan = async (req, res) => {
 
       if (statusBerubah && !isValidStatusTransition(dataLama.status, status)) {
         await connection.rollback();
+        const statusBerikutnya = VALID_STATUS_TRANSITIONS[dataLama.status] || [];
+        const petunjuk = statusBerikutnya.length > 0
+          ? `Status berikut yang dapat dipilih: ${statusBerikutnya.join(', ')}.`
+          : 'Status ini sudah terminal dan tidak dapat dilanjutkan.';
         return res.status(409).json({
           success: false,
-          message: `Transisi status tidak diizinkan: '${dataLama.status}' ke '${status}'.`
+          message: `Transisi status tidak diizinkan: '${dataLama.status}' ke '${status}'. ${petunjuk}`
         });
       }
 

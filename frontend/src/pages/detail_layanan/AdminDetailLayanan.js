@@ -4,6 +4,15 @@ import api from '../../utils/api';
 import LiveMapKurir from '../../components/LiveMapKurir';
 import SuccessOverlay from '../../components/SuccessOverlay';
 
+const STATUS_LABELS = {
+  pengajuan: 'Menunggu Konfirmasi',
+  dijadwalkan: 'Penjemputan Dijadwalkan',
+  diambil: 'Sedang Dijemput Kurir',
+  diproses: 'Sedang Dikerjakan di Optik',
+  diantar: 'Sedang Diantar ke Pelanggan',
+  selesai: 'Selesai'
+};
+
 /**
  * Halaman Detail & Manajemen Layanan (Admin)
  * Menyediakan:
@@ -494,12 +503,13 @@ const AdminDetailLayanan = () => {
                 onChange={(e) => setStatusDipilih(e.target.value)}
                 required
               >
-                <option value="pengajuan">Menunggu Konfirmasi (pengajuan)</option>
-                <option value="dijadwalkan">Penjemputan Dijadwalkan (dijadwalkan)</option>
-                <option value="diambil">Sedang Dijemput Kurir (diambil)</option>
-                <option value="diproses">Sedang Dikerjakan di Optik (diproses)</option>
-                <option value="diantar">Sedang Diantar ke Pelanggan (diantar)</option>
-                <option value="selesai">Selesai (selesai)</option>
+                {[layanan?.status, ...(layanan?.status_berikutnya || [])]
+                  .filter((status, index, statuses) => status && statuses.indexOf(status) === index)
+                  .map((status) => (
+                    <option key={status} value={status}>
+                      {STATUS_LABELS[status] || status} ({status})
+                    </option>
+                  ))}
               </select>
             </div>
 
