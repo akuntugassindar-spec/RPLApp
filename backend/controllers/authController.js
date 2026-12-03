@@ -27,19 +27,30 @@ const register = async (req, res) => {
       });
     }
 
+    // Normalisasi email (trim & lowercase) agar konsisten dengan proses login
+    const normalizedEmail = String(email).trim().toLowerCase();
+
     // Validasi format email sederhana
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(normalizedEmail)) {
       return res.status(400).json({
         success: false,
         message: 'Format email tidak valid.'
       });
     }
 
+    // Validasi panjang minimal password (6 karakter)
+    if (String(password).trim().length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password minimal harus terdiri dari 6 karakter.'
+      });
+    }
+
     // Periksa apakah email sudah terdaftar
     const [existingUsers] = await db.query(
       'SELECT id, email FROM users WHERE email = ?',
-      [email]
+      [normalizedEmail]
     );
 
     if (existingUsers.length > 0) {
@@ -59,7 +70,7 @@ const register = async (req, res) => {
     // Simpan data user baru ke database
     const [result] = await db.query(
       'INSERT INTO users (nama, email, password, role, no_telepon) VALUES (?, ?, ?, ?, ?)',
-      [nama, email, hashedPassword, role, no_telepon || null]
+      [nama.trim(), normalizedEmail, hashedPassword, role, no_telepon || null]
     );
 
     return res.status(201).json({
@@ -67,8 +78,8 @@ const register = async (req, res) => {
       message: 'Registrasi akun berhasil. Silakan login dengan akun Anda.',
       data: {
         id: result.insertId,
-        nama,
-        email,
+        nama: nama.trim(),
+        email: normalizedEmail,
         role,
         no_telepon: no_telepon || null
       }

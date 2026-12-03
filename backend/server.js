@@ -122,6 +122,14 @@ app.get('/api/health', (req, res) => {
 
     status: 'UP',
 
+    service: 'OptikExpress API',
+
+    version: '1.1.0',
+
+    environment: process.env.NODE_ENV || 'development',
+
+    uptimeSeconds: Math.floor(process.uptime()),
+
     timestamp: new Date().toISOString()
 
   });
