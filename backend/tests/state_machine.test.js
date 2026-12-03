@@ -1,6 +1,6 @@
 /**
  * ====================================================================
- * TEST SUITE: STATE MACHINE LIFECYCLE (25 UNIT TESTS)
+ * TEST SUITE: STATE MACHINE LIFECYCLE (27 TESTS)
  * Pengujian transisi status deterministik 6 tahapan layanan kacamata,
  * pencegahan mutasi status ilegal, validasi audit trail, dan idempoten.
  * ====================================================================
@@ -8,31 +8,20 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-
-// Definisi State Machine 6 Tahapan Operasional
-const LIFECYCLE_STAGES = ['pengajuan', 'dijadwalkan', 'diambil', 'diproses', 'diantar', 'selesai'];
-
-// Matriks Transisi Legal
-const VALID_TRANSITIONS = {
-  pengajuan: ['dijadwalkan'],
-  dijadwalkan: ['diambil'],
-  diambil: ['diproses'],
-  diproses: ['diantar'],
-  diantar: ['selesai'],
-  selesai: [] // Terminal state: tidak dapat berubah lagi
-};
-
-const isValidTransition = (currentStatus, nextStatus) => {
-  if (!VALID_TRANSITIONS[currentStatus]) return false;
-  return VALID_TRANSITIONS[currentStatus].includes(nextStatus);
-};
+const db = require('../config/db');
+const {
+  VALID_STATUSES: LIFECYCLE_STAGES,
+  VALID_STATUS_TRANSITIONS,
+  isValidStatusTransition: isValidTransition,
+  updateStatusLayanan
+} = require('../controllers/layananController');
 
 const canCancel = (status) => {
   // Pembatalan hanya diizinkan sebelum kacamata diambil kurir
   return status === 'pengajuan' || status === 'dijadwalkan';
 };
 
-describe('State Machine 6 Tahapan Lifecycle Suite (25 Tests)', () => {
+describe('State Machine 6 Tahapan Lifecycle Suite (27 Tests)', () => {
   // Test 1 - 5: Legal Linear Transitions
   it('SM-01: Transisi sah: pengajuan -> dijadwalkan', () => {
     assert.strictEqual(isValidTransition('pengajuan', 'dijadwalkan'), true);
@@ -132,7 +121,7 @@ describe('State Machine 6 Tahapan Lifecycle Suite (25 Tests)', () => {
   });
 
   it('SM-23: Status selesai adalah terminal state dan panjang transisi keluar adalah 0', () => {
-    assert.strictEqual(VALID_TRANSITIONS['selesai'].length, 0);
+    assert.strictEqual(VALID_STATUS_TRANSITIONS['selesai'].length, 0);
   });
 
   it('SM-24: Total tahapan operasional harus tepat 6 siklus hidup', () => {
@@ -154,5 +143,98 @@ describe('State Machine 6 Tahapan Lifecycle Suite (25 Tests)', () => {
     assert.strictEqual(log.status_sesudah, 'dijadwalkan');
     assert.strictEqual(log.diubah_oleh, 'Admin Optik');
     assert.ok(typeof log.created_at === 'string');
+  });
+
+  it('SM-26: API menolak transisi ilegal tanpa mengubah status atau menulis audit', async () => {
+    const originalGetConnection = db.getConnection;
+    const calls = [];
+    const connection = {
+      async beginTransaction() { calls.push('begin'); },
+      async query(sql) {
+        calls.push(sql.trim().split(/\s+/)[0]);
+        if (sql.includes('SELECT l.id')) {
+          return [[{ id: 10, status: 'pengajuan', kurir_lat: null, kurir_lng: null, email: null, nama: 'Budi', no_telepon: null }], []];
+        }
+        return [{ affectedRows: 1 }, []];
+      },
+      async commit() { calls.push('commit'); },
+      async rollback() { calls.push('rollback'); },
+      release() { calls.push('release'); }
+    };
+    db.getConnection = async () => connection;
+    const res = {
+      statusCode: null,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    };
+
+    try {
+      await updateStatusLayanan(
+        { params: { id: 10 }, body: { status: 'diambil' }, user: { nama: 'Admin', role: 'admin' } },
+        res
+      );
+      assert.strictEqual(res.statusCode, 409);
+      assert.match(res.body.message, /Transisi status tidak diizinkan/);
+      assert.deepStrictEqual(calls, ['begin', 'SELECT', 'rollback', 'release']);
+    } finally {
+      db.getConnection = originalGetConnection;
+    }
+  });
+
+  it('SM-27: API menyimpan transisi legal dan catatan audit dalam satu transaksi', async () => {
+    const originalGetConnection = db.getConnection;
+    const originalEmailUser = process.env.EMAIL_USER;
+    const originalEmailPass = process.env.EMAIL_PASS;
+    const calls = [];
+    const connection = {
+      async beginTransaction() { calls.push('begin'); },
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('SELECT l.id')) {
+          return [[{ id: 10, status: 'pengajuan', kurir_lat: null, kurir_lng: null, email: null, nama: 'Budi', no_telepon: null }], []];
+        }
+        return [{ affectedRows: 1 }, []];
+      },
+      async commit() { calls.push('commit'); },
+      async rollback() { calls.push('rollback'); },
+      release() { calls.push('release'); }
+    };
+    db.getConnection = async () => connection;
+    process.env.EMAIL_USER = '';
+    process.env.EMAIL_PASS = '';
+    const originalLog = console.log;
+    console.log = () => {};
+    const res = {
+      statusCode: null,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    };
+
+    try {
+      await updateStatusLayanan(
+        {
+          params: { id: 10 },
+          body: { status: 'dijadwalkan', tracking_status: 'Jadwal dikonfirmasi' },
+          user: { nama: 'Admin Operasional', role: 'admin' }
+        },
+        res
+      );
+      const auditInsert = calls.find((call) => typeof call === 'object' && call.sql.includes('INSERT INTO riwayat_status_layanan'));
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok(auditInsert);
+      assert.deepStrictEqual(auditInsert.params, [10, 'pengajuan', 'dijadwalkan', 'Jadwal dikonfirmasi', null, null, 'Admin Operasional']);
+      assert.ok(calls.includes('commit'));
+      assert.ok(calls.includes('release'));
+      assert.ok(!calls.includes('rollback'));
+    } finally {
+      db.getConnection = originalGetConnection;
+      console.log = originalLog;
+      if (originalEmailUser === undefined) delete process.env.EMAIL_USER;
+      else process.env.EMAIL_USER = originalEmailUser;
+      if (originalEmailPass === undefined) delete process.env.EMAIL_PASS;
+      else process.env.EMAIL_PASS = originalEmailPass;
+    }
   });
 });

@@ -63,8 +63,13 @@ const KurirDashboard = () => {
         status: statusBaru,
         tracking_status: deskripsiStatus || `Kurir memperbarui status pesanan menjadi: ${statusBaru}`
       };
-      await api.put(`/layanan/${itemId}/status`, payload);
-      setSuccess(`Status pesanan #${itemId} berhasil diubah menjadi: ${statusBaru.toUpperCase()}!`);
+      const response = await api.put(`/layanan/${itemId}/status`, payload);
+      const simulatedChannels = (response.data?.notifications || []).map((item) => item.channel).join(' dan ');
+      setSuccess(
+        simulatedChannels
+          ? `Status pesanan #${itemId} menjadi ${statusBaru.toUpperCase()}. Pratinjau notifikasi ${simulatedChannels} dibuat (demo; tidak dikirim).`
+          : `Status pesanan #${itemId} berhasil diubah menjadi: ${statusBaru.toUpperCase()}!`
+      );
       await fetchTugasKurir();
     } catch (err) {
       console.error('Gagal update status:', err);

@@ -19,42 +19,73 @@
 const fs = require('fs');
 
 const path = require('path');
+const { randomUUID } = require('crypto');
 
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const db = require('../config/db');
-
-let nodemailer;
-
-try {
-
-  nodemailer = require('nodemailer');
-
-} catch (err) {
-
-  nodemailer = null;
-
-}
-
-
+const paymentController = require('./paymentController');
+const { getPaymentMode } = require('../services/midtransService');
 
 // Daftar status siklus operasional yang valid (State Machine)
 
 const VALID_STATUSES = [
-
   'pengajuan',
-
   'dijadwalkan',
-
   'diambil',
-
   'diproses',
-
   'selesai',
-
   'diantar'
-
 ];
+
+const VALID_STATUS_TRANSITIONS = {
+  pengajuan: ['dijadwalkan'],
+  dijadwalkan: ['diambil'],
+  diambil: ['diproses'],
+  diproses: ['diantar'],
+  diantar: ['selesai'],
+  selesai: []
+};
+
+const isValidStatusTransition = (currentStatus, nextStatus) =>
+  Array.isArray(VALID_STATUS_TRANSITIONS[currentStatus]) &&
+  VALID_STATUS_TRANSITIONS[currentStatus].includes(nextStatus);
+
+const createDemoPaymentDetail = (method, transactionId) => {
+  const reference = transactionId.replace(/[^A-Z0-9]/gi, '').slice(-12).toUpperCase();
+  if (method === 'qris') {
+    return {
+      tipe: 'qris',
+      mode: 'demo',
+      demo_reference: `QR-DEMO-${reference}`,
+      keterangan: 'Referensi demo saja. Tidak dapat dipindai atau digunakan untuk pembayaran.'
+    };
+  }
+  if (method.endsWith('_va')) {
+    const bank = method.replace('_va', '').toUpperCase();
+    return {
+      tipe: 'virtual_account',
+      mode: 'demo',
+      bank,
+      va_number: `8808${reference.replace(/\D/g, '').padStart(8, '0').slice(-8)}`,
+      keterangan: 'Nomor contoh untuk demonstrasi. Tidak terdaftar pada bank.'
+    };
+  }
+  if (method === 'cod') {
+    return {
+      tipe: 'cod',
+      mode: 'demo',
+      keterangan: 'Simulasi pembayaran tunai; tidak ada pembayaran riil yang diproses.'
+    };
+  }
+  return {
+    tipe: 'ewallet',
+    mode: 'demo',
+    ewallet: method.toUpperCase(),
+    demo_reference: `EWALLET-DEMO-${reference}`,
+    keterangan: 'Referensi demo saja. Tidak membuka aplikasi atau memproses pembayaran.'
+  };
+};
 
 
 
@@ -890,124 +921,32 @@ const escapeHtml = (str) => {
 
 // Helper function untuk kirim email notifikasi (BUG-06 Fix: Non-blocking fail-safe timeout)
 
+const getStatusNotificationMessage = (status) => ({
+  pengajuan: 'Pengajuan layanan telah diterima.',
+  dijadwalkan: 'Penjemputan kacamata telah dijadwalkan.',
+  diambil: 'Kurir sedang menjemput kacamata.',
+  diproses: 'Kacamata sedang dikerjakan teknisi optik.',
+  diantar: 'Kacamata sedang diantar kembali.',
+  selesai: 'Pengerjaan kacamata telah selesai.'
+}[status] || 'Status layanan telah diperbarui.');
+
+const createNotificationSimulation = (channel, nama, status) => ({
+  channel,
+  mode: 'demo',
+  sent: false,
+  preview: `Halo ${nama || 'Pelanggan'}, ${getStatusNotificationMessage(status)} Status saat ini: ${String(status || '').toUpperCase()}.`
+});
+
 const sendEmailNotification = async (emailTo, nama, status) => {
-
-  if (!nodemailer) {
-
-    console.log('[Email] Info: Pustaka "nodemailer" belum terpasang.');
-
-    return;
-
-  }
-
-  try {
-
-    const sendTask = (async () => {
-
-      let transporter;
-
-      if (!process.env.EMAIL_USER) {
-
-        const testAccount = await nodemailer.createTestAccount();
-
-        transporter = nodemailer.createTransport({
-
-          host: 'smtp.ethereal.email',
-
-          port: 587,
-
-          secure: false,
-
-          auth: { user: testAccount.user, pass: testAccount.pass }
-
-        });
-
-      } else {
-
-        transporter = nodemailer.createTransport({
-
-          service: 'gmail',
-
-          auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
-
-        });
-
-      }
-
-      const statusMsg = {
-
-        pengajuan: 'Pengajuan layanan Anda telah kami terima.',
-
-        dijadwalkan: 'Penjemputan kacamata telah dijadwalkan.',
-
-        diambil: 'Kurir sedang menjemput kacamata Anda.',
-
-        diproses: 'Kacamata sedang dikerjakan oleh teknisi optik.',
-
-        selesai: 'Pengerjaan kacamata telah selesai!',
-
-        diantar: 'Kacamata sedang diantar kembali ke alamat Anda.'
-
-      };
-
-      const cleanNama = escapeHtml(nama);
-
-      return await transporter.sendMail({
-
-        from: '"OptikExpress" <no-reply@optikexpress.local>',
-
-        to: emailTo,
-
-        subject: `[OptikExpress] Update Status Layanan: ${(status || '').toUpperCase()}`,
-
-        html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:8px;"><h2 style="color:#0284c7;">OptikExpress</h2><p>Halo <strong>${cleanNama}</strong>,</p><p>${statusMsg[status] || 'Status layanan Anda telah diperbarui.'}</p><p>Status saat ini: <strong style="color:#0d9488;text-transform:uppercase;">${status}</strong></p><hr style="border:none;border-top:1px solid #e2e8f0;"/><p style="font-size:12px;color:#94a3b8;">Email ini dikirim otomatis oleh sistem OptikExpress.</p></div>`
-
-      });
-
-    })();
-
-
-
-    const timeoutLimit = new Promise((_, reject) =>
-
-      setTimeout(() => reject(new Error('Email timeout 3s limit reached')), 3000)
-
-    );
-
-
-
-    await Promise.race([sendTask, timeoutLimit]);
-
-  } catch (error) {
-
-    console.error('[Error sendEmailNotification]:', error.message);
-
-  }
-
+  const notification = createNotificationSimulation('email', nama, status);
+  console.log(`[Email Demo] Pratinjau notifikasi dibuat; tidak dikirim${emailTo ? ' (penerima tersedia)' : ' (alamat email tidak tersedia)'}.`);
+  return notification;
 };
 
-
-
-// Helper function untuk kirim notifikasi WhatsApp mock
-
 const sendWANotification = async (noTelepon, nama, status) => {
-
-  const nomor = noTelepon || '-';
-
-  const statusUpper = (status || '').toUpperCase();
-
-  console.log('----------------------------------------------------');
-
-  console.log('[WhatsApp Mock] MENGIRIM PESAN WA KE PELANGGAN');
-
-  console.log(`Kepada  : ${nomor} (${nama})`);
-
-  console.log(`Pesan   : Halo ${nama}, status servis kacamata Anda di OptikExpress telah diperbarui menjadi: *${statusUpper}*. Terima kasih telah mempercayakan perbaikan kacamata kepada kami!`);
-
-  console.log('Status  : TERKIRIM (Mock)');
-
-  console.log('----------------------------------------------------');
-
+  const notification = createNotificationSimulation('whatsapp', nama, status);
+  console.log(`[WhatsApp Demo] Pratinjau notifikasi dibuat; tidak dikirim${noTelepon ? ' (nomor tersedia)' : ' (nomor tidak tersedia)'}.`);
+  return notification;
 };
 
 
@@ -1148,6 +1087,14 @@ const getLayananById = async (req, res) => {
 
     }
 
+    const [riwayatRows] = await db.query(
+      `SELECT id, status_sebelumnya, status_baru, catatan, diperbarui_oleh, created_at
+       FROM riwayat_status_layanan
+       WHERE layanan_id = ?
+       ORDER BY created_at ASC, id ASC`,
+      [layananId]
+    );
+
     const responseData = {
 
       id: item.id, user_id: item.user_id, nama_pelanggan: item.nama_pelanggan,
@@ -1157,6 +1104,8 @@ const getLayananById = async (req, res) => {
       jenis_layanan: item.jenis_layanan, keluhan: item.keluhan, alamat: item.alamat,
 
       tanggal_jemput: item.tanggal_jemput, jam_jemput: item.jam_jemput, status: item.status,
+
+      status_berikutnya: VALID_STATUS_TRANSITIONS[item.status] || [],
 
       foto_kacamata: item.foto_kacamata, foto_resep: item.foto_resep,
 
@@ -1177,6 +1126,8 @@ const getLayananById = async (req, res) => {
       detail_perbaikan: item.detail_perbaikan || '-',
 
       keterangan: item.detail_keterangan || '',
+
+      riwayat_status: riwayatRows,
 
       detail: item.detail_id ? { id: item.detail_id, layanan_id: item.id, jenis_kacamata: item.jenis_kacamata, detail_perbaikan: item.detail_perbaikan, keterangan: item.detail_keterangan } : null
 
@@ -1299,6 +1250,13 @@ const createLayanan = async (req, res) => {
 
       const layananId = layananResult.insertId;
 
+      await connection.query(
+        `INSERT INTO riwayat_status_layanan
+          (layanan_id, status_sebelumnya, status_baru, catatan, diperbarui_oleh)
+         VALUES (?, NULL, ?, ?, ?)`,
+        [layananId, statusAwal, 'Pengajuan layanan dibuat.', req.user.nama || 'Pelanggan']
+      );
+
       let detailId = null;
 
       if (jenis_kacamata || detail_perbaikan || keterangan) {
@@ -1389,49 +1347,95 @@ const updateStatusLayanan = async (req, res) => {
 
     }
 
-    const [checkRows] = await db.query(
+    const connection = await db.getConnection();
+    let dataLama;
+    let statusBerubah = false;
 
-      `SELECT l.id, l.status, l.total_biaya, l.status_pembayaran, u.email, u.nama, u.no_telepon FROM layanan l JOIN users u ON l.user_id = u.id WHERE l.id = ?`, [layananId]
+    try {
+      await connection.beginTransaction();
+      const [checkRows] = await connection.query(
+        `SELECT l.id, l.status, l.kurir_lat, l.kurir_lng, u.email, u.nama, u.no_telepon
+         FROM layanan l
+         JOIN users u ON l.user_id = u.id
+         WHERE l.id = ?
+         FOR UPDATE`,
+        [layananId]
+      );
 
-    );
+      if (checkRows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ success: false, message: 'Layanan tidak ditemukan.' });
+      }
 
-    if (checkRows.length === 0) {
+      dataLama = checkRows[0];
+      statusBerubah = status !== dataLama.status;
 
-      return res.status(404).json({ success: false, message: 'Layanan tidak ditemukan.' });
+      if (statusBerubah && !isValidStatusTransition(dataLama.status, status)) {
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: `Transisi status tidak diizinkan: '${dataLama.status}' ke '${status}'.`
+        });
+      }
 
+      const updateFields = [];
+      const updateParams = [];
+      if (statusBerubah) {
+        updateFields.push('status = ?');
+        updateParams.push(status);
+      }
+      if (total_biaya !== undefined && total_biaya !== null) { updateFields.push('total_biaya = ?'); updateParams.push(parseInt(total_biaya, 10) || 0); }
+      if (status_pembayaran) { updateFields.push('status_pembayaran = ?'); updateParams.push(status_pembayaran); }
+      if (metode_pembayaran) { updateFields.push('metode_pembayaran = ?'); updateParams.push(metode_pembayaran); }
+      if (catatan_admin !== undefined) { updateFields.push('catatan_admin = ?'); updateParams.push(catatan_admin); }
+      if (kurir_nama) { updateFields.push('kurir_nama = ?'); updateParams.push(kurir_nama); }
+      if (kurir_telepon) { updateFields.push('kurir_telepon = ?'); updateParams.push(kurir_telepon); }
+      if (tracking_status) { updateFields.push('tracking_status = ?'); updateParams.push(tracking_status); }
+
+      if (updateFields.length > 0) {
+        updateParams.push(layananId);
+        await connection.query(`UPDATE layanan SET ${updateFields.join(', ')} WHERE id = ?`, updateParams);
+      }
+
+      if (statusBerubah) {
+        await connection.query(
+          `INSERT INTO riwayat_status_layanan
+            (layanan_id, status_sebelumnya, status_baru, catatan, kurir_lat, kurir_lng, diperbarui_oleh)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            layananId,
+            dataLama.status,
+            status,
+            catatan_admin || tracking_status || `Status diperbarui menjadi ${status}.`,
+            dataLama.kurir_lat,
+            dataLama.kurir_lng,
+            req.user.nama || req.user.role || 'Sistem'
+          ]
+        );
+      }
+
+      await connection.commit();
+    } catch (dbError) {
+      await connection.rollback();
+      throw dbError;
+    } finally {
+      connection.release();
     }
 
-    const dataLama = checkRows[0];
-
-    const updateFields = ['status = ?'];
-
-    const updateParams = [status];
-
-    if (total_biaya !== undefined && total_biaya !== null) { updateFields.push('total_biaya = ?'); updateParams.push(parseInt(total_biaya, 10) || 0); }
-
-    if (status_pembayaran) { updateFields.push('status_pembayaran = ?'); updateParams.push(status_pembayaran); }
-
-    if (metode_pembayaran) { updateFields.push('metode_pembayaran = ?'); updateParams.push(metode_pembayaran); }
-
-    if (catatan_admin !== undefined) { updateFields.push('catatan_admin = ?'); updateParams.push(catatan_admin); }
-
-    if (kurir_nama) { updateFields.push('kurir_nama = ?'); updateParams.push(kurir_nama); }
-
-    if (kurir_telepon) { updateFields.push('kurir_telepon = ?'); updateParams.push(kurir_telepon); }
-
-    if (tracking_status) { updateFields.push('tracking_status = ?'); updateParams.push(tracking_status); }
-
-    updateParams.push(layananId);
-
-    await db.query(`UPDATE layanan SET ${updateFields.join(', ')} WHERE id = ?`, updateParams);
-
-    sendEmailNotification(dataLama.email, dataLama.nama, status);
-
-    sendWANotification(dataLama.no_telepon, dataLama.nama, status);
+    const notifications = statusBerubah
+      ? await Promise.all([
+        sendEmailNotification(dataLama.email, dataLama.nama, status),
+        sendWANotification(dataLama.no_telepon, dataLama.nama, status)
+      ])
+      : [];
 
     return res.status(200).json({
 
-      success: true, message: `Status layanan berhasil diperbarui menjadi '${status}'.`
+      success: true,
+      message: statusBerubah
+        ? `Status layanan berhasil diperbarui menjadi '${status}'.`
+        : 'Data layanan berhasil diperbarui.',
+      notifications
 
     });
 
@@ -1457,19 +1461,15 @@ const prosesPembayaran = async (req, res) => {
 
   try {
 
+    if (getPaymentMode() === 'midtrans-sandbox') {
+      return paymentController.createMidtransCheckout(req, res);
+    }
+
     const layananId = req.params.id;
 
     const { metode_pembayaran } = req.body;
 
     const { role, id: userId } = req.user;
-
-    const [rows] = await db.query(`SELECT l.*, u.nama, u.email FROM layanan l JOIN users u ON l.user_id = u.id WHERE l.id = ?`, [layananId]);
-
-    if (rows.length === 0) return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan.' });
-
-    const pesanan = rows[0];
-
-    if (role !== 'admin' && role !== 'kurir' && pesanan.user_id !== userId) return res.status(403).json({ success: false, message: 'Akses ditolak.' });
 
     const metode = metode_pembayaran || 'qris';
 
@@ -1479,39 +1479,97 @@ const prosesPembayaran = async (req, res) => {
 
     }
 
-    const biaya = pesanan.total_biaya && pesanan.total_biaya > 0 ? pesanan.total_biaya : 150000;
+    const connection = await db.getConnection();
+    let responseData;
+    try {
+      await connection.beginTransaction();
+      const [rows] = await connection.query(
+        'SELECT * FROM layanan WHERE id = ? FOR UPDATE',
+        [layananId]
+      );
+      if (rows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan.' });
+      }
 
-    const transactionId = `MIDTRANS-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const pesanan = rows[0];
+      if (role !== 'admin' && role !== 'kurir' && Number(pesanan.user_id) !== Number(userId)) {
+        await connection.rollback();
+        return res.status(403).json({ success: false, message: 'Akses ditolak.' });
+      }
+      if (pesanan.status_pembayaran === 'lunas') {
+        await connection.rollback();
+        return res.status(409).json({ success: false, message: 'Tagihan demo ini sudah ditandai lunas.' });
+      }
 
-    let paymentDetail = {};
+      const [pendingRows] = await connection.query(
+        `SELECT id, id_transaksi, metode_pembayaran, nominal, va_number
+         FROM pembayaran
+         WHERE layanan_id = ? AND status_pembayaran = 'menunggu_pembayaran'
+         ORDER BY id DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [layananId]
+      );
+      const pendingPayment = pendingRows[0];
+      const keepExisting = pendingPayment?.metode_pembayaran === metode;
+      const biaya = Number(pesanan.total_biaya) > 0 ? Number(pesanan.total_biaya) : 150000;
+      const transactionId = keepExisting
+        ? pendingPayment.id_transaksi
+        : `DEMO-${layananId}-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`;
 
-    if (metode === 'qris') {
+      if (pendingPayment && !keepExisting) {
+        await connection.query(
+          "UPDATE pembayaran SET status_pembayaran = 'batal' WHERE id = ?",
+          [pendingPayment.id]
+        );
+      }
 
-      paymentDetail = { tipe: 'qris', qr_image: `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=OPTIKEXPRESS-PAYMENT-${transactionId}`, merchant: 'OptikExpress Payment Gateway' };
+      if (!keepExisting) {
+        await connection.query(
+          `INSERT INTO pembayaran
+            (layanan_id, id_transaksi, metode_pembayaran, nominal, status_pembayaran, qr_code_url, va_number)
+           VALUES (?, ?, ?, ?, 'menunggu_pembayaran', NULL, ?)`,
+          [
+            layananId,
+            transactionId,
+            metode,
+            biaya,
+            metode.endsWith('_va') ? createDemoPaymentDetail(metode, transactionId).va_number : null
+          ]
+        );
+      }
 
-    } else if (metode.includes('va')) {
+      await connection.query(
+        `UPDATE layanan
+         SET total_biaya = ?, metode_pembayaran = ?, id_transaksi_pembayaran = ?, status_pembayaran = 'menunggu_pembayaran'
+         WHERE id = ?`,
+        [biaya, metode, transactionId, layananId]
+      );
 
-      const bankCode = metode.replace('_va', '').toUpperCase();
-
-      paymentDetail = { tipe: 'virtual_account', bank: bankCode, va_number: `8808${String(layananId).padStart(4, '0')}${Math.floor(1000 + Math.random() * 9000)}` };
-
-    } else if (metode === 'cod') {
-
-      paymentDetail = { tipe: 'cod', keterangan: 'Pembayaran tunai langsung kepada kurir saat kacamata diantar.' };
-
-    } else {
-
-      paymentDetail = { tipe: 'ewallet', ewallet: metode.toUpperCase(), link: `https://sandbox.midtrans.com/pay/${transactionId}` };
-
+      await connection.commit();
+      responseData = {
+        layanan_id: Number(layananId),
+        transaction_id: transactionId,
+        gross_amount: biaya,
+        metode_pembayaran: metode,
+        status_pembayaran: 'menunggu_pembayaran',
+        mode: 'demo',
+        payment_detail: createDemoPaymentDetail(metode, transactionId)
+      };
+    } catch (dbError) {
+      await connection.rollback();
+      throw dbError;
+    } finally {
+      connection.release();
     }
-
-    await db.query(`UPDATE layanan SET total_biaya = ?, metode_pembayaran = ?, id_transaksi_pembayaran = ?, status_pembayaran = 'menunggu_pembayaran' WHERE id = ?`, [biaya, metode, transactionId, layananId]);
 
     return res.status(200).json({
 
-      success: true, message: 'Transaksi Payment Gateway berhasil diinisialisasi.',
+      success: true,
+      message: 'Pembayaran demo siap. Gunakan tombol konfirmasi simulasi untuk menyelesaikan skenario tanpa uang riil.',
 
-      data: { layanan_id: parseInt(layananId, 10), transaction_id: transactionId, gross_amount: biaya, metode_pembayaran: metode, status_pembayaran: 'menunggu_pembayaran', expired_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), payment_detail: paymentDetail }
+      data: responseData
 
     });
 
@@ -1537,19 +1595,86 @@ const konfirmasiPembayaran = async (req, res) => {
 
   try {
 
+    if (getPaymentMode() !== 'demo') {
+      return res.status(409).json({
+        success: false,
+        message: 'Konfirmasi manual dinonaktifkan. Status pembayaran sandbox hanya diperbarui melalui notifikasi Midtrans yang tervalidasi.'
+      });
+    }
+
     const layananId = req.params.id;
 
     const { role, id: userId } = req.user;
 
-    const [rows] = await db.query(`SELECT l.*, u.nama FROM layanan l JOIN users u ON l.user_id = u.id WHERE l.id = ?`, [layananId]);
+    const connection = await db.getConnection();
+    let transactionId;
+    let alreadyPaid = false;
+    try {
+      await connection.beginTransaction();
+      const [rows] = await connection.query(
+        'SELECT id, user_id, status_pembayaran, id_transaksi_pembayaran FROM layanan WHERE id = ? FOR UPDATE',
+        [layananId]
+      );
+      if (rows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan.' });
+      }
 
-    if (rows.length === 0) return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan.' });
+      const layanan = rows[0];
+      if (role !== 'admin' && role !== 'kurir' && Number(layanan.user_id) !== Number(userId)) {
+        await connection.rollback();
+        return res.status(403).json({ success: false, message: 'Akses ditolak.' });
+      }
+      if (layanan.status_pembayaran === 'lunas') {
+        alreadyPaid = true;
+        transactionId = layanan.id_transaksi_pembayaran;
+      } else {
+        const [paymentRows] = await connection.query(
+          `SELECT id, id_transaksi
+           FROM pembayaran
+           WHERE layanan_id = ? AND id_transaksi = ? AND status_pembayaran = 'menunggu_pembayaran'
+           FOR UPDATE`,
+          [layananId, layanan.id_transaksi_pembayaran]
+        );
+        if (paymentRows.length === 0) {
+          await connection.rollback();
+          return res.status(409).json({
+            success: false,
+            message: 'Belum ada transaksi demo aktif. Pilih metode pembayaran terlebih dahulu.'
+          });
+        }
 
-    if (role !== 'admin' && role !== 'kurir' && rows[0].user_id !== userId) return res.status(403).json({ success: false, message: 'Akses ditolak.' });
+        transactionId = paymentRows[0].id_transaksi;
+        await connection.query(
+          "UPDATE pembayaran SET status_pembayaran = 'lunas', waktu_pembayaran = CURRENT_TIMESTAMP WHERE id = ?",
+          [paymentRows[0].id]
+        );
+        await connection.query(
+          "UPDATE layanan SET status_pembayaran = 'lunas' WHERE id = ?",
+          [layananId]
+        );
+      }
 
-    await db.query(`UPDATE layanan SET status_pembayaran = 'lunas' WHERE id = ?`, [layananId]);
+      await connection.commit();
+    } catch (dbError) {
+      await connection.rollback();
+      throw dbError;
+    } finally {
+      connection.release();
+    }
 
-    return res.status(200).json({ success: true, message: 'Pembayaran berhasil dikonfirmasi LUNAS.', data: { layanan_id: parseInt(layananId, 10), status_pembayaran: 'lunas', id_transaksi_pembayaran: rows[0].id_transaksi_pembayaran } });
+    return res.status(200).json({
+      success: true,
+      message: alreadyPaid
+        ? 'Tagihan demo sudah berstatus lunas.'
+        : 'Simulasi pembayaran berhasil dicatat sebagai lunas; tidak ada pembayaran riil yang diverifikasi.',
+      data: {
+        layanan_id: Number(layananId),
+        status_pembayaran: 'lunas',
+        mode: 'demo',
+        id_transaksi_pembayaran: transactionId
+      }
+    });
 
   } catch (error) {
 
@@ -2009,7 +2134,9 @@ const resetLayananAutoIncrement = async (req, res) => {
 
 module.exports = {
 
-  VALID_STATUSES, VALID_JENIS_LAYANAN, VALID_METODE_PEMBAYARAN, COURIER_POOL, autoAssignCourier,
+  VALID_STATUSES, VALID_STATUS_TRANSITIONS, isValidStatusTransition,
+  VALID_JENIS_LAYANAN, VALID_METODE_PEMBAYARAN, COURIER_POOL, autoAssignCourier,
+  createDemoPaymentDetail,
 
   JAKARTA_TANGERANG_DISTRICTS, geocodeJakartaTangerangAddress, SURABAYA_DISTRICTS, geocodeSurabayaAddress, geocodeAddress, calculateDistanceKm, findNearestRandomCourier,
 
@@ -2022,6 +2149,3 @@ module.exports = {
   resetLayananAutoIncrement
 
 };
-
-
-

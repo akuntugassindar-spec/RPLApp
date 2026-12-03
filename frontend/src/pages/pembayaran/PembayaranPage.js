@@ -4,13 +4,7 @@ import api from '../../utils/api';
 import SuccessOverlay from '../../components/SuccessOverlay';
 
 /**
- * Halaman Pembayaran Digital Multi-Metode (Payment Gateway)
- * Mendukung simulasi Midtrans Snap & Standar Bank Indonesia QRIS:
- * 1. QRIS Standar Bank Indonesia (EMVCo & CRC16) + Opsi Unggah QRIS Toko Asli (BCA/GoBiz/DANA)
- * 2. Virtual Account (BCA, BNI, BRI, Mandiri) dengan tombol salin nomor VA
- * 3. E-Wallet Direct (GoPay & ShopeePay dengan deep-link aplikasi ponsel)
- * 4. Cash on Delivery (COD / Bayar Tunai ke Kurir saat penjemputan/pengantaran)
- * Dilengkapi tombol konfirmasi pelunasan instan untuk pelanggan dan kurir.
+ * Halaman pembayaran demo atau checkout Midtrans Sandbox, sesuai konfigurasi server.
  */
 const PembayaranPage = () => {
   const { id } = useParams();
@@ -22,18 +16,13 @@ const PembayaranPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [copied, setCopied] = useState('');
+  const [paymentMode, setPaymentMode] = useState('demo');
 
   // Pilihan metode pembayaran
   const [metode, setMetode] = useState('qris');
   const [vaBank, setVaBank] = useState('bca_va');
   const [transactionId, setTransactionId] = useState('');
-  const [qrUrl, setQrUrl] = useState('');
   const [paymentDetail, setPaymentDetail] = useState(null);
-
-  // Fitur upload QRIS Toko Asli (opsional jika pengguna ingin scan QRIS sungguhan dengan saldo GoPay riil)
-  const [showCustomQris, setShowCustomQris] = useState(false);
-  const [customQrisInput, setCustomQrisInput] = useState('');
-  const [isCustomQrisActive, setIsCustomQrisActive] = useState(false);
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -42,10 +31,12 @@ const PembayaranPage = () => {
       const res = await api.get(`/layanan/${id}`);
       const data = res.data?.data || res.data;
       setLayanan(data);
+      const configRes = await api.get('/payments/config');
+      const mode = configRes.data?.data?.mode || 'demo';
+      setPaymentMode(mode);
 
       if (data) {
-        const trx = data.id_transaksi_pembayaran || `MIDTRANS-${Date.now()}-${data.id || id}`;
-        setTransactionId(trx);
+        setTransactionId(data.id_transaksi_pembayaran || '');
 
         let initialMetode = 'qris';
         if (data.metode_pembayaran) {
@@ -58,25 +49,21 @@ const PembayaranPage = () => {
         }
         setMetode(initialMetode);
 
-        // Inisialisasi pembayaran di backend untuk mendapatkan payload EMVCo QRIS resmi
-        try {
+        if (mode === 'demo' && data.status_pembayaran !== 'lunas') {
           const payRes = await api.post(`/layanan/${id}/pembayaran`, {
             metode_pembayaran: initialMetode === 'va' ? (data.metode_pembayaran || 'bca_va') : initialMetode
           });
           const payData = payRes.data?.data;
           if (payData) {
-            setTransactionId(payData.transaction_id || trx);
+            setTransactionId(payData.transaction_id || '');
             setPaymentDetail(payData.payment_detail || null);
-            if (payData.payment_detail?.qr_image) {
-              setQrUrl(payData.payment_detail.qr_image);
-            }
           }
-        } catch (eInit) {
-          setQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=00020101021253033605802ID5912OPTIKEXPRESS6008SURABAYA6304`);
+        } else {
+          setPaymentDetail(null);
         }
       }
     } catch (err) {
-      setError('Gagal memuat informasi tagihan pembayaran.');
+      setError(err.response?.data?.message || 'Gagal memuat atau menyiapkan simulasi tagihan.');
     } finally {
       setLoading(false);
     }
@@ -86,62 +73,30 @@ const PembayaranPage = () => {
     fetchDetail();
   }, [fetchDetail]);
 
-  const handlePilihMetode = async (targetMetode) => {
+  const handlePilihMetode = async (targetMetode, selectedBank = vaBank) => {
     setMetode(targetMetode);
-    const metodeApi = targetMetode === 'va' ? vaBank : targetMetode;
+    const metodeApi = targetMetode === 'va' ? selectedBank : targetMetode;
+    setError('');
+    setProcessing(true);
     try {
       const res = await api.post(`/layanan/${id}/pembayaran`, {
-        metode_pembayaran: metodeApi,
-        custom_qris_image: isCustomQrisActive ? customQrisInput : null
+        metode_pembayaran: metodeApi
       });
       const data = res.data?.data;
       if (data) {
-        if (data.transaction_id) setTransactionId(data.transaction_id);
-        if (data.payment_detail) {
-          setPaymentDetail(data.payment_detail);
-          if (data.payment_detail.qr_image) {
-            setQrUrl(data.payment_detail.qr_image);
-          }
-        }
+        setTransactionId(data.transaction_id || '');
+        setPaymentDetail(data.payment_detail || null);
+        setLayanan((prev) => ({
+          ...prev,
+          id_transaksi_pembayaran: data.transaction_id,
+          metode_pembayaran: data.metode_pembayaran,
+          status_pembayaran: data.status_pembayaran
+        }));
       }
     } catch (err) {
-      console.error('Inisialisasi pembayaran:', err);
-    }
-  };
-
-  const handleTerapkanCustomQris = async (e) => {
-    e.preventDefault();
-    if (!customQrisInput) {
-      alert('Masukkan tautan gambar atau pilih foto QRIS Anda terlebih dahulu.');
-      return;
-    }
-    setIsCustomQrisActive(true);
-    setQrUrl(customQrisInput);
-    try {
-      await api.post(`/layanan/${id}/pembayaran`, {
-        metode_pembayaran: 'qris',
-        custom_qris_image: customQrisInput
-      });
-      alert('QRIS Toko Pribadi berhasil dipasang! Pengguna/pelanggan kini dapat memindai langsung menggunakan aplikasi GoPay/BCA dengan saldo nyata.');
-    } catch (err) {
-      console.error('Gagal simpan custom QRIS:', err);
-    }
-  };
-
-  const handleResetQrisStandar = () => {
-    setIsCustomQrisActive(false);
-    setCustomQrisInput('');
-    handlePilihMetode('qris');
-  };
-
-  const handleCustomQrisFileUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setCustomQrisInput(reader.result);
-      };
-      reader.readAsDataURL(file);
+      setError(err.response?.data?.message || 'Gagal menyiapkan simulasi pembayaran.');
+    } finally {
+      setProcessing(false);
     }
   };
 
@@ -151,7 +106,7 @@ const PembayaranPage = () => {
     setSuccess('');
     try {
       await api.post(`/layanan/${id}/pembayaran/konfirmasi`);
-      setSuccess('Pembayaran Berhasil! Tagihan telah berstatus LUNAS.');
+      setSuccess('Simulasi pembayaran berhasil. Tagihan demo ditandai LUNAS; tidak ada transaksi uang riil.');
       setLayanan((prev) => ({ ...prev, status_pembayaran: 'lunas' }));
       setTimeout(() => {
         navigate(`/pembayaran/${id}/konfirmasi`);
@@ -159,6 +114,23 @@ const PembayaranPage = () => {
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal memproses konfirmasi pelunasan.');
     } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleStartMidtransCheckout = async () => {
+    setProcessing(true);
+    setError('');
+    try {
+      const res = await api.post(`/layanan/${id}/pembayaran`, {});
+      const data = res.data?.data;
+      if (!data?.redirect_url || data.mode !== 'midtrans-sandbox') {
+        throw new Error('Server tidak mengembalikan checkout Midtrans Sandbox.');
+      }
+      setTransactionId(data.transaction_id);
+      window.location.assign(data.redirect_url);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Gagal membuka checkout Midtrans Sandbox.');
       setProcessing(false);
     }
   };
@@ -172,7 +144,7 @@ const PembayaranPage = () => {
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>
-        <p>Memuat rincian pembayaran #${id}...</p>
+        <p>Memuat rincian pembayaran #{id}...</p>
       </div>
     );
   }
@@ -188,7 +160,7 @@ const PembayaranPage = () => {
 
   const totalBayar = Number(layanan?.total_biaya || 150000);
   const isLunas = layanan?.status_pembayaran === 'lunas';
-  const vaNumber = paymentDetail?.va_number || `8808${String(id).padStart(4, '0')}765432`;
+  const vaNumber = paymentDetail?.va_number;
 
   return (
     <div style={{ maxWidth: '900px', margin: '0 auto', paddingBottom: '3rem' }}>
@@ -197,11 +169,15 @@ const PembayaranPage = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
             <Link to={`/layanan/${id}`} className="btn btn-outline btn-sm">← Kembali ke Pesanan</Link>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--dark)' }}>
-              Pembayaran Layanan #${id}
+              Pembayaran Layanan #{id}
             </h1>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>
-            Sistem Pembayaran Terpadu: QRIS Bank Indonesia, Virtual Account, GoPay, & COD
+            {paymentMode === 'midtrans-sandbox'
+              ? 'Mode Midtrans Sandbox: checkout uji, tidak menerima uang sungguhan.'
+              : paymentMode === 'midtrans-production'
+                ? 'Pembayaran produksi Midtrans aktif. Pastikan nominal dan pesanan benar sebelum melanjutkan.'
+                : 'Mode demo lokal: simulasi metode pembayaran; tidak terhubung ke payment gateway.'}
           </p>
         </div>
         <span
@@ -216,6 +192,14 @@ const PembayaranPage = () => {
         >
           {isLunas ? 'STATUS: SUDAH LUNAS' : 'STATUS: MENUNGGU PEMBAYARAN'}
         </span>
+      </div>
+
+      <div className="alert alert-warning">
+        {paymentMode === 'midtrans-sandbox'
+          ? 'Sandbox untuk pengujian teknis. Gunakan hanya kredensial dan metode pembayaran uji dari dashboard Midtrans; tidak ada uang sungguhan yang diproses.'
+          : paymentMode === 'midtrans-production'
+            ? 'Transaksi ini akan memproses pembayaran sungguhan melalui Midtrans.'
+            : 'Mode simulasi: data transaksi disimpan untuk demo, tetapi kode QR/nomor VA hanya contoh dan tidak dapat digunakan untuk membayar. Konfirmasi lunas tidak memverifikasi uang riil.'}
       </div>
 
       {error && <div className="alert alert-danger">{error}</div>}
@@ -258,10 +242,18 @@ const PembayaranPage = () => {
             </div>
           </div>
           <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#166534', marginBottom: '0.5rem' }}>
-            Pembayaran Telah Dikonfirmasi LUNAS
+            {paymentMode === 'midtrans-production'
+              ? 'Pembayaran Midtrans Terkonfirmasi'
+              : paymentMode === 'midtrans-sandbox'
+                ? 'Pembayaran Sandbox Terkonfirmasi'
+                : 'Simulasi Pembayaran Tercatat LUNAS'}
           </h2>
           <p style={{ color: '#15803d', maxWidth: '500px', margin: '0 auto 1.5rem auto' }}>
-            Terima kasih! Pembayaran untuk pesanan kacamata #${id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong> telah berhasil diverifikasi oleh sistem. Kacamata Anda akan segera diproses/diantar oleh kurir.
+            {paymentMode === 'midtrans-sandbox'
+              ? <>Midtrans mengonfirmasi pembayaran sandbox untuk pesanan #{id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>. Ini bukan pembayaran produksi.</>
+              : paymentMode === 'midtrans-production'
+                ? <>Midtrans mengonfirmasi pembayaran untuk pesanan #{id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>.</>
+                : <>Skenario demo untuk pesanan #{id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong> sudah dicatat. Tidak ada pembayaran riil yang diterima atau diverifikasi.</>}
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link to={`/pembayaran/${id}/konfirmasi`} className="btn btn-primary">
@@ -272,6 +264,16 @@ const PembayaranPage = () => {
             </Link>
           </div>
         </div>
+      ) : paymentMode === 'midtrans-sandbox' ? (
+        <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
+          <h3 className="card-title">Checkout Midtrans Sandbox</h3>
+          <p style={{ color: 'var(--text-muted)' }}>
+            Klik untuk membuka halaman checkout Midtrans Sandbox. Pilihan pembayaran yang tersedia ditentukan oleh konfigurasi akun sandbox.
+          </p>
+          <button type="button" onClick={handleStartMidtransCheckout} disabled={processing} className="btn btn-primary">
+            {processing ? 'Menyiapkan checkout...' : 'Lanjutkan ke Checkout Sandbox'}
+          </button>
+        </div>
       ) : (
         <div className="card">
           <h3 className="card-title" style={{ fontSize: '1.2rem', marginBottom: '1.25rem' }}>
@@ -281,16 +283,17 @@ const PembayaranPage = () => {
           {/* Tab Metode Pembayaran */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem', marginBottom: '1.5rem' }}>
             {[
-              { id: 'qris', label: 'QRIS', desc: 'GoPay, BCA, DANA, OVO' },
-              { id: 'va', label: 'Virtual Account', desc: 'BCA, BNI, BRI, Mandiri' },
-              { id: 'gopay', label: 'GoPay Direct', desc: 'Aplikasi Gojek' },
-              { id: 'shopeepay', label: 'ShopeePay', desc: 'Aplikasi Shopee' },
-              { id: 'cod', label: 'COD (Tunai)', desc: 'Bayar Tunai ke Kurir' }
+              { id: 'qris', label: 'Simulasi QRIS', desc: 'Bukan pembayaran QR' },
+              { id: 'va', label: 'Simulasi VA', desc: 'Nomor contoh, bukan rekening bank' },
+              { id: 'gopay', label: 'Simulasi GoPay', desc: 'Tanpa membuka aplikasi' },
+              { id: 'shopeepay', label: 'Simulasi ShopeePay', desc: 'Tanpa membuka aplikasi' },
+              { id: 'cod', label: 'Simulasi COD', desc: 'Tidak ada uang tunai' }
             ].map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => handlePilihMetode(m.id)}
+                disabled={processing}
                 style={{
                   padding: '0.85rem 0.5rem',
                   borderRadius: 'var(--radius-md)',
@@ -315,115 +318,32 @@ const PembayaranPage = () => {
               <div>
                 <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
                   <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#dc2626', background: '#fee2e2', padding: '3px 10px', borderRadius: '4px', letterSpacing: '1px' }}>
-                    {isCustomQrisActive ? 'QRIS MERCHANT PRIBADI' : 'QRIS RESMI BANK INDONESIA (ASPI)'}
+                    SIMULASI QRIS - BUKAN QRIS PEMBAYARAN
                   </span>
                   <h4 style={{ fontWeight: 800, color: 'var(--dark)', marginTop: '0.5rem', marginBottom: '0.35rem' }}>
-                    Pindai Kode QRIS Melalui Aplikasi E-Wallet / M-Banking
+                    Referensi simulasi QR
                   </h4>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', maxWidth: '580px', margin: '0 auto' }}>
-                    Dapat dipindai dari aplikasi <strong>GoPay, BCA Mobile, Livin by Mandiri, OVO, DANA, ShopeePay</strong>, atau aplikasi perbankan apa pun di Indonesia.
+                    Referensi ini hanya untuk mencoba alur demo dan tidak dapat dipindai oleh aplikasi perbankan atau e-wallet.
                   </p>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
-                  <div style={{ padding: '1.25rem', background: '#fff', borderRadius: '16px', boxShadow: '0 4px 16px rgba(0,0,0,0.08)', border: '1px solid #cbd5e1', textAlign: 'center', maxWidth: '320px' }}>
-                    <img
-                      src={qrUrl}
-                      alt="QRIS Payment"
-                      style={{ width: '240px', height: '240px', display: 'block', margin: '0 auto', objectFit: 'contain' }}
-                    />
-                    <div style={{ marginTop: '0.75rem', fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>
-                      OPTIKEXPRESS STORE & LAB
+                  <div style={{ width: '100%', maxWidth: '420px', padding: '1.5rem', background: '#fff', borderRadius: '12px', border: '1px dashed #f59e0b', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#92400e' }}>
+                      {paymentDetail?.demo_reference || 'Menyiapkan referensi demo...'}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#0369a1', fontWeight: 700 }}>
-                      NMID: {paymentDetail?.nmid || 'ID1020304050607'}
+                    <div style={{ marginTop: '0.5rem', color: '#475569' }}>
+                      Nominal skenario: <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
-                      Nominal: <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>
-                    </div>
+                    <small style={{ display: 'block', marginTop: '0.5rem', color: '#92400e' }}>
+                      Tidak ada QR pembayaran atau NMID merchant.
+                    </small>
                   </div>
                 </div>
 
-                {/* Tombol Salin String EMVCo & Buka Aplikasi */}
-                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
-                  {paymentDetail?.qris_payload && (
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(paymentDetail.qris_payload, 'payload')}
-                      className="btn btn-outline btn-sm"
-                    >
-                      {copied === 'payload' ? 'String QRIS Tersalin!' : 'Salin Kode QRIS'}
-                    </button>
-                  )}
-                  <a
-                    href="gojek://gopay/pay"
-                    className="btn btn-outline btn-sm"
-                    style={{ borderColor: '#00aa13', color: '#00aa13', fontWeight: 700 }}
-                  >
-                    Buka Aplikasi GoPay
-                  </a>
-                  <a
-                    href="shopeeid://shopeepay"
-                    className="btn btn-outline btn-sm"
-                    style={{ borderColor: '#ee4d2d', color: '#ee4d2d', fontWeight: 700 }}
-                  >
-                    Buka ShopeePay
-                  </a>
-                </div>
-
-                {/* Kotak Petunjuk Deteksi GoPay & Opsi Custom QRIS */}
-                <div style={{ background: '#f0f9ff', padding: '1rem', borderRadius: '8px', border: '1px solid #bae6fd', fontSize: '0.85rem', color: '#0369a1', lineHeight: '1.5' }}>
-                  <p style={{ fontWeight: 700, margin: '0 0 0.35rem 0' }}>
-                    Catatan Penting Mengenai Scan Aplikasi GoPay Asli di HP:
-                  </p>
-                  <p style={{ margin: '0 0 0.5rem 0' }}>
-                    Aplikasi GoPay riil pada smartphone mewajibkan toko terdaftar resmi di switch ASPI (Bank Indonesia). Jika Anda ingin menguji menggunakan <strong>saldo uang sungguhan</strong>, Anda dapat memasang gambar QRIS toko/rekening Anda sendiri di bawah ini. Atau Anda dapat langsung menekan tombol <strong>"Simulasi Pembayaran Berhasil"</strong> untuk menyelesaikan alur pesanan secara instan.
-                  </p>
-                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomQris(!showCustomQris)}
-                      className="btn btn-sm"
-                      style={{ background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700 }}
-                    >
-                      {showCustomQris ? 'Sembunyikan Form QRIS Toko' : 'Pasang Gambar QRIS Toko Sendiri (Opsional)'}
-                    </button>
-                    {isCustomQrisActive && (
-                      <button
-                        type="button"
-                        onClick={handleResetQrisStandar}
-                        className="btn btn-sm btn-outline"
-                        style={{ fontSize: '0.75rem' }}
-                      >
-                        Kembalikan ke QRIS Standar Sistem
-                      </button>
-                    )}
-                  </div>
-
-                  {showCustomQris && (
-                    <form onSubmit={handleTerapkanCustomQris} style={{ marginTop: '1rem', background: '#fff', padding: '1rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                      <label style={{ display: 'block', fontWeight: 700, fontSize: '0.85rem', marginBottom: '0.4rem', color: '#1e293b' }}>
-                        Unggah / Tempel Gambar QRIS Merchant Anda:
-                      </label>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleCustomQrisFileUpload}
-                        style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.8rem' }}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Atau masukkan URL gambar QRIS Anda (https://...)"
-                        value={customQrisInput}
-                        onChange={(e) => setCustomQrisInput(e.target.value)}
-                        className="form-control"
-                        style={{ fontSize: '0.85rem', marginBottom: '0.75rem' }}
-                      />
-                      <button type="submit" className="btn btn-primary btn-sm">
-                        Pasang & Tampilkan QRIS Ini
-                      </button>
-                    </form>
-                  )}
+                <div className="alert alert-info" style={{ marginBottom: 0 }}>
+                  Untuk menguji alur, pilih <strong>Simulasi: Konfirmasi Tagihan LUNAS</strong>. Tidak perlu membuka aplikasi pembayaran.
                 </div>
               </div>
             )}
@@ -438,7 +358,8 @@ const PembayaranPage = () => {
                     <button
                       key={b}
                       type="button"
-                      onClick={() => { setVaBank(b); handlePilihMetode('va'); }}
+                      onClick={() => { setVaBank(b); handlePilihMetode('va', b); }}
+                      disabled={processing}
                       className="btn btn-sm"
                       style={{
                         backgroundColor: vaBank === b ? '#0284c7' : '#fff',
@@ -453,18 +374,19 @@ const PembayaranPage = () => {
                 </div>
                 <div style={{ background: '#fff', padding: '1.25rem', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                   <div>
-                    <small style={{ color: 'var(--text-muted)', display: 'block' }}>Nomor Rekening Virtual Account ({vaBank.replace('_va', '').toUpperCase()}):</small>
+                    <small style={{ color: 'var(--text-muted)', display: 'block' }}>Nomor contoh Virtual Account ({vaBank.replace('_va', '').toUpperCase()}), tidak terdaftar di bank:</small>
                     <span style={{ fontSize: '1.4rem', fontWeight: 900, letterSpacing: '1px', color: '#0369a1' }}>
-                      {vaNumber}
+                      {vaNumber || 'Menyiapkan nomor demo...'}
                     </span>
                     <small style={{ display: 'block', color: '#64748b', marginTop: '0.25rem' }}>
-                      Atas Nama: <strong>OPTIKEXPRESS - {layanan?.nama_pelanggan || 'PELANGGAN'}</strong>
+                      Skenario demo: <strong>{layanan?.nama_pelanggan || 'PELANGGAN'}</strong>
                     </small>
                   </div>
                   <button
                     type="button"
                     onClick={() => copyToClipboard(vaNumber, 'va')}
                     className="btn btn-outline btn-sm"
+                    disabled={!vaNumber}
                   >
                     {copied === 'va' ? 'Nomor Tersalin!' : 'Salin Nomor VA'}
                   </button>
@@ -478,28 +400,11 @@ const PembayaranPage = () => {
                   {metode === 'gopay' ? '' : ''}
                 </div>
                 <h4 style={{ fontWeight: 800, color: 'var(--dark)', marginBottom: '0.5rem' }}>
-                  Pembayaran Instan via {metode === 'gopay' ? 'GoPay' : 'ShopeePay'}
+                  Skenario metode {metode === 'gopay' ? 'GoPay' : 'ShopeePay'}
                 </h4>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.25rem', maxWidth: '480px', margin: '0 auto 1.25rem auto' }}>
-                  Buka aplikasi {metode === 'gopay' ? 'Gojek / GoPay' : 'Shopee'} pada ponsel Anda untuk menyelesaikan otorisasi pembayaran sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>.
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', maxWidth: '480px', margin: '0 auto' }}>
+                  Referensi <strong>{paymentDetail?.demo_reference || 'menyiapkan...'}</strong> untuk nominal <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>. Aplikasi e-wallet tidak dibuka dan tidak ada transaksi yang dikirim.
                 </p>
-                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                  <a
-                    href={metode === 'gopay' ? 'gojek://gopay/pay' : 'shopeeid://shopeepay'}
-                    className="btn btn-primary"
-                    style={{ background: metode === 'gopay' ? '#00aa13' : '#ee4d2d', borderColor: metode === 'gopay' ? '#00aa13' : '#ee4d2d' }}
-                  >
-                    Buka Aplikasi {metode === 'gopay' ? 'GoPay' : 'ShopeePay'}
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleKonfirmasiLunas}
-                    className="btn btn-outline"
-                    disabled={processing}
-                  >
-                    {processing ? 'Memverifikasi...' : 'Konfirmasi Pembayaran Berhasil'}
-                  </button>
-                </div>
               </div>
             )}
 
@@ -509,16 +414,16 @@ const PembayaranPage = () => {
                   <span style={{ fontSize: '2rem' }}></span>
                   <div>
                     <h4 style={{ fontWeight: 800, color: 'var(--dark)', margin: 0 }}>
-                      Cash On Delivery (Bayar Tunai ke Kurir)
+                      Skenario Cash On Delivery
                     </h4>
-                    <small style={{ color: 'var(--text-muted)' }}>Pembayaran langsung saat kacamata dijemput atau diantar</small>
+                    <small style={{ color: 'var(--text-muted)' }}>Tidak ada uang tunai yang diminta atau dibayarkan</small>
                   </div>
                 </div>
                 <p style={{ fontSize: '0.9rem', color: '#334155', lineHeight: '1.6' }}>
-                  Anda dapat menyerahkan uang tunai pas sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong> langsung kepada kurir kami (<strong>{layanan?.kurir_nama || 'Kurir OptikExpress'}</strong>). Setelah kurir menerima pembayaran, status pesanan akan langsung ditandai LUNAS di aplikasi.
+                  Skenario demo mencatat nominal <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong> untuk metode COD. Menjalankan konfirmasi hanya mengubah status data demo; kurir <strong>{layanan?.kurir_nama || 'OptikExpress'}</strong> tidak menerima pembayaran.
                 </p>
                 <div style={{ background: '#fef3c7', padding: '0.75rem 1rem', borderRadius: '8px', borderLeft: '4px solid #f59e0b', fontSize: '0.85rem', color: '#92400e' }}>
-                  Kurir kami juga membawa QRIS di ponselnya jika Anda sewaktu-waktu ingin membayar secara non-tunai di tempat.
+                  Tidak ada QRIS sungguhan yang digunakan pada skenario ini.
                 </div>
               </div>
             )}
@@ -533,10 +438,10 @@ const PembayaranPage = () => {
               type="button"
               onClick={handleKonfirmasiLunas}
               className="btn btn-primary"
-              disabled={processing}
+              disabled={processing || !transactionId}
               style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontWeight: 800, padding: '0.65rem 1.25rem' }}
             >
-              {processing ? 'Memproses Pelunasan...' : 'Simulasi: Konfirmasi Tagihan LUNAS'}
+              {processing ? 'Memproses Simulasi...' : 'Simulasi: Catat Pembayaran LUNAS'}
             </button>
           </div>
         </div>

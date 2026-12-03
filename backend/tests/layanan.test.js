@@ -24,7 +24,7 @@ const {
   VALID_STATUSES, VALID_JENIS_LAYANAN, VALID_METODE_PEMBAYARAN,
   COURIER_POOL, autoAssignCourier,
   geocodeJakartaTangerangAddress, geocodeSurabayaAddress, calculateDistanceKm, findNearestRandomCourier,
-  saveBase64Image, sendWANotification, createLayanan, updateStatusLayanan
+  saveBase64Image, sendEmailNotification, sendWANotification, createLayanan, updateStatusLayanan
 } = require('../controllers/layananController');
 
 after(async () => {
@@ -80,13 +80,48 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
 });
 
 describe('Pengujian Fitur 2: Notifikasi Otomatis (Email & WhatsApp Mock)', () => {
-  it('sendWANotification harus mengeksekusi format log WhatsApp dengan status uppercase', async () => {
-    const logs = []; const orig = console.log; console.log = (...a) => logs.push(a.join(' '));
-    try { await sendWANotification('081234567890', 'Budi', 'selesai'); const o = logs.join('\n'); assert.ok(o.includes('[WhatsApp Mock] MENGIRIM PESAN WA KE PELANGGAN')); assert.ok(o.includes('*SELESAI*')); assert.ok(o.includes('TERKIRIM (Mock)')); } finally { console.log = orig; }
+  it('sendEmailNotification menghasilkan pratinjau demo tanpa mengirim email', async () => {
+    const originalLog = console.log;
+    console.log = () => {};
+    try {
+      const result = await sendEmailNotification('budi@example.com', 'Budi', 'selesai');
+      assert.deepStrictEqual(result, {
+        channel: 'email',
+        mode: 'demo',
+        sent: false,
+        preview: 'Halo Budi, Pengerjaan kacamata telah selesai. Status saat ini: SELESAI.'
+      });
+    } finally {
+      console.log = originalLog;
+    }
   });
-  it('sendWANotification harus dapat menangani jika no telepon kosong', async () => {
-    const logs = []; const orig = console.log; console.log = (...a) => logs.push(a.join(' '));
-    try { await sendWANotification(null, 'Ani', 'diantar'); const o = logs.join('\n'); assert.ok(o.includes('Kepada  : - (Ani)')); assert.ok(o.includes('*DIANTAR*')); } finally { console.log = orig; }
+
+  it('sendWANotification menghasilkan pratinjau demo tanpa mengirim WhatsApp', async () => {
+    const originalLog = console.log;
+    console.log = () => {};
+    try {
+      const result = await sendWANotification('081234567890', 'Budi', 'selesai');
+      assert.deepStrictEqual(result, {
+        channel: 'whatsapp',
+        mode: 'demo',
+        sent: false,
+        preview: 'Halo Budi, Pengerjaan kacamata telah selesai. Status saat ini: SELESAI.'
+      });
+    } finally {
+      console.log = originalLog;
+    }
+  });
+
+  it('pratinjau notifikasi tetap tersedia jika nomor kontak tidak ada', async () => {
+    const originalLog = console.log;
+    console.log = () => {};
+    try {
+      const result = await sendWANotification(null, 'Ani', 'diantar');
+      assert.strictEqual(result.sent, false);
+      assert.match(result.preview, /DIANTAR/);
+    } finally {
+      console.log = originalLog;
+    }
   });
 });
 

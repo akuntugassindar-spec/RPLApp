@@ -37,6 +37,7 @@ require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 
 const layananRoutes = require('./routes/layananRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
 
 const detailLayananRoutes = require('./routes/detailLayananRoutes');
 
@@ -141,6 +142,8 @@ app.get('/api/health', (req, res) => {
 // Pendaftaran Endpoint Rute API
 
 app.use('/api/auth', authRoutes);
+
+app.use('/api/payments', paymentRoutes);
 
 app.use('/api/layanan', layananRoutes);
 
@@ -293,4 +296,3 @@ server.on('error', (err) => {
 
 
 module.exports = app;
-

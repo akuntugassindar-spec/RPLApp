@@ -56,6 +56,26 @@ JWT_EXPIRES_IN=24h
 
 Server akan aktif di: `http://localhost:5000`
 
+### 6. Pembayaran Midtrans Sandbox (Opsional)
+
+Mode default adalah `PAYMENT_MODE=demo`; konfirmasi demo tidak membuktikan pembayaran nyata. Untuk menguji Midtrans Sandbox, isi environment backend (atau root `.env` jika menggunakan Docker Compose) dengan:
+
+```env
+PAYMENT_MODE=midtrans-sandbox
+MIDTRANS_SERVER_KEY=SB-Mid-server-...
+FRONTEND_URL=http://localhost:3000
+```
+
+Gunakan **Server Key Sandbox** dari dashboard Midtrans, jangan pernah mengirim/commit key, dan jangan gunakan key produksi. Dengan Docker, jalankan `docker compose up --build -d backend`. Daftarkan URL webhook HTTPS yang bisa diakses publik pada dashboard Sandbox:
+
+```text
+https://<alamat-tunnel>/api/payments/midtrans/notification
+```
+
+Endpoint checkout membuat sesi Snap sandbox. Status pembayaran hanya diubah oleh webhook yang signature-nya valid dan statusnya telah diperiksa kembali ke Midtrans. Konfirmasi manual demo dinonaktifkan saat mode sandbox. COD tetap hanya skenario demo; Sandbox bukan transaksi produksi.
+
+Kode memiliki guard produksi terpisah, tetapi aplikasi belum siap diluncurkan ke produksi hanya dengan mengubah env. Aktivasi memerlukan merchant yang sudah disetujui, domain publik HTTPS, webhook produksi, `NODE_ENV=production`, `PAYMENT_MODE=midtrans-production`, `PAYMENT_ENABLE_LIVE=true`, `MIDTRANS_PRODUCTION_SERVER_KEY` di secret manager, dan deployment production yang diamankan (database user non-root, secret JWT kuat, CORS terbatas, TLS, backup, monitoring). Jangan menaruh key produksi di repo atau Docker Compose lokal. Jangan aktifkan live sebelum sandbox dan review operasi/keamanan selesai.
+
 ---
 
 ## 🔑 Akun Default untuk Pengujian (3 Role RBAC)
@@ -75,7 +95,7 @@ Server akan aktif di: `http://localhost:5000`
 2. `kurir` — Master armada driver optik internal (nama, no. telepon, plat nomor, kendaraan, status aktif, koordinat GPS).
 3. `layanan` — Transaksi layanan servis, status operasional, foto kacamata/resep, total biaya, status pembayaran, dan data penugasan kurir.
 4. `detail_layanan` — Rincian teknis kacamata (jenis frame, detail ukuran minus/silinder, catatan pelanggan).
-5. `pembayaran` — Pencatatan log transaksi payment gateway (QRIS dinamis, Virtual Account Bank, GoPay/ShopeePay, COD).
+5. `pembayaran` — Pencatatan transaksi demo atau checkout Midtrans Sandbox; tidak ada integrasi produksi.
 6. `riwayat_status_layanan` — Audit trail log histori setiap perubahan status dan koordinat kurir.
 
 ---
@@ -95,11 +115,14 @@ Server akan aktif di: `http://localhost:5000`
 - `POST /api/layanan` - Mengajukan pesanan antar-jemput baru
   - Body: `{ "jenis_layanan", "keluhan", "alamat", "tanggal_jemput", "jam_jemput", "jenis_kacamata", "detail_perbaikan", "keterangan", "foto_kacamata", "foto_resep" }`
 - `PUT /api/layanan/:id/status` - Memperbarui status pengerjaan, biaya, & kurir *(Staff Auth: Admin & Kurir)*
-  - Pilihan status: `'pengajuan'`, `'dijadwalkan'`, `'diambil'`, `'diproses'`, `'selesai'`, `'diantar'`
-- `POST /api/layanan/:id/pembayaran` - Inisialisasi payment gateway (QRIS, VA Bank, GoPay, COD)
-- `POST /api/layanan/:id/pembayaran/konfirmasi` - Konfirmasi transaksi lunas
-- `GET /api/layanan/:id/tracking` - Pelacakan langsung kurir live GPS radar & estimasi tiba
-- `PUT /api/layanan/:id/tracking` - Update koordinat & status perjalanan kurir *(Staff Auth: Admin & Kurir)*
+  - Transisi wajib berurutan: `pengajuan` → `dijadwalkan` → `diambil` → `diproses` → `diantar` → `selesai`; lompatan ditolak dengan HTTP 409.
+  - Transisi status dan catatan audit disimpan dalam satu transaksi. Detail layanan mengembalikan `riwayat_status`.
+- `POST /api/layanan/:id/pembayaran` - Mode `demo`: membuat transaksi simulasi; mode `midtrans-sandbox`: membuat checkout Snap sandbox.
+- `POST /api/layanan/:id/pembayaran/konfirmasi` - Menandai tagihan demo lunas; ditolak pada mode sandbox.
+- `GET /api/payments/config` - Mengembalikan mode pembayaran aktif tanpa mengekspos kredensial.
+- `POST /api/payments/midtrans/notification` - Webhook publik sandbox; memvalidasi signature dan memeriksa status transaksi ke Midtrans.
+- `GET /api/layanan/:id/tracking` - Mengambil lokasi tersimpan dan estimasi demo; bukan aliran GPS langsung/kontinu.
+- `PUT /api/layanan/:id/tracking` - Menyimpan snapshot koordinat & status perjalanan yang dikirim staff *(Admin/Kurir)*. Koordinat fallback di UI dapat berupa data contoh.
 - `POST /api/layanan/reset-urutan` - Merapikan nomor urut ID pesanan mulai dari #1 *(Khusus Admin)*
 - `DELETE /api/layanan/:id` - Membatalkan / menghapus layanan
 
@@ -109,4 +132,3 @@ Server akan aktif di: `http://localhost:5000`
 - `POST /api/detail-layanan` - Menambahkan detail baru ke layanan
 - `PUT /api/detail-layanan/:id` - Memperbarui rincian detail kacamata
 - `DELETE /api/detail-layanan/:id` - Menghapus detail kacamata
-

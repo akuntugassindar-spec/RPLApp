@@ -31,7 +31,7 @@ Seluruh tautan resmi telah dikelompokkan pada folder khusus [link web/](link%20w
 - **Backend:** Node.js v24 LTS (Express.js, `mysql2/promise`, BCrypt, JWT), MySQL 8.0 / MariaDB
 - **Frontend:** React.js 18 (SPA, React Router v6, Axios, Leaflet OpenStreetMap, HTML Google Maps Embed)
 - **Arsitektur:** Decoupled Monorepo, RESTful API, 3-Role RBAC, State Machine 6 Tahapan, Anti-IDOR Security
-- **Pengujian Otomatis:** Node.js Native Test Runner (`node:test`, `node:assert/strict`) — 200 passing unit tests (100% lulus di 17 test suites)
+- **Pengujian Otomatis:** Node.js Native Test Runner (`node:test`, `node:assert/strict`) — 214 passing unit tests (100% lulus di 18 test suites)
 
 ---
 
@@ -161,12 +161,12 @@ cd backend && npm test
 
 **Yang diharapkan saat suite lulus:**
 
-Seluruh 17 test suites dan 200 test cases mencetak status centang hijau dan rekap passing:
+Seluruh 18 test suites dan 214 test cases mencetak status centang hijau dan rekap passing:
 
 ```
-ℹ tests 200
-ℹ suites 17
-ℹ pass 200
+ℹ tests 214
+ℹ suites 18
+ℹ pass 214
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
@@ -185,14 +185,14 @@ http://localhost:3000
 
 Saat pertama kali dijalankan, backend **otomatis membuat tabel database relasional 3NF (`schema.sql`)** dan **otomatis mengisi akun demo (auto-seed)**. Jadi kamu bisa langsung login tanpa setup database manual.
 
-**Akun demo yang tersedia** — password semuanya `password123`:
+**Akun demo yang tersedia** — kata sandi berbeda menurut peran:
 
 | Email | Role | Password | Deskripsi Akses |
 | :--- | :--- | :--- | :--- |
-| `admin@optik.com` | `admin` | `password123` | Administrator Optik (Manajemen pesanan, penetapan biaya, & penugasan kurir) |
-| `pelanggan@gmail.com` | `pelanggan` | `password123` | Pelanggan Utama (Pemesanan layanan, upload resep, tracking GPS, & bayar) |
+| `admin@optik.com` | `admin` | `admin123` | Administrator Optik (Manajemen pesanan, penetapan biaya, & penugasan kurir) |
+| `pelanggan@gmail.com` | `pelanggan` | `password123` | Pelanggan Utama (Pemesanan layanan, upload resep, melihat lokasi tersimpan/simulasi kurir, & simulasi pembayaran) |
 | `bahrul@gmail.com` | `pelanggan` | `password123` | Pelanggan Demo (Riwayat servis kacamata frame patah) |
-| `kurir@gmail.com` | `kurir` | `password123` | Kurir Logistik Lapangan (Operasional jemput/antar, siar GPS, & kasir di tempat) |
+| `kurir@gmail.com` | `kurir` | `kurir123` | Kurir Logistik Lapangan (Operasional jemput/antar, kirim snapshot GPS atas tindakan kurir, & simulasi kasir) |
 
 > Gunakan akun `admin@optik.com` untuk akses panel admin, `kurir@gmail.com` untuk akses dashboard kurir, dan `pelanggan@gmail.com` untuk mencoba alur pelanggan.
 
@@ -232,7 +232,7 @@ RPLApp/
 │   ├── database/                   # DDL skema 6 tabel 3NF dan seed data (schema.sql)
 │   ├── middleware/                 # Middleware JWT token & otorisasi RBAC 3 role
 │   ├── routes/                     # Definisi endpoint API Express
-│   ├── tests/                      # 200 unit tests komprehensif (Native Node.js Test Runner)
+│   ├── tests/                      # 214 unit tests (Native Node.js Test Runner)
 │   ├── uploads/                    # Media fisik kacamata & foto resep dokter
 │   ├── utils/                      # Helper QRIS Bank Indonesia (EMVCo/CRC16) & Geocoding
 │   ├── Dockerfile                  # Container backend Node.js
@@ -246,10 +246,10 @@ RPLApp/
 │   │   ├── context/                # AuthContext (state sesi login global)
 │   │   ├── pages/                  # Halaman aplikasi per modul domain bisnis:
 │   │   │   ├── admin/              # Panel Admin, detail verifikasi, & penetapan biaya
-│   │   │   ├── detail_layanan/     # Detail teknis lensa & live tracking kurir
-│   │   │   ├── kurir/              # Dashboard Kurir, live GPS, kasir COD/QRIS
+│   │   │   ├── detail_layanan/     # Detail teknis lensa & lokasi tersimpan/simulasi kurir
+│   │   │   ├── kurir/              # Dashboard kurir, kirim lokasi GPS, simulasi COD/QRIS
 │   │   │   ├── layanan/            # Form buat permohonan & daftar layanan
-│   │   │   ├── pembayaran/         # Payment Gateway (QRIS, VA, e-Wallet, COD)
+│   │   │   ├── pembayaran/         # Simulasi pembayaran (QRIS, VA, e-Wallet, COD)
 │   │   │   ├── riwayat_status_layanan/ # Audit trail kronologis status pesanan
 │   │   │   └── user/               # Dashboard ringkasan pelanggan
 │   │   ├── utils/                  # PrivateRoute untuk proteksi akses halaman per role
@@ -416,26 +416,69 @@ Tekan kombinasi tombol `Ctrl + C` pada masing-masing terminal untuk menghentikan
 
 | Peran | Tanggung Jawab Utama | Akses Sistem |
 | :--- | :--- | :--- |
-| `pelanggan` | Pengajuan servis perbaikan/ganti lensa kacamata, unggah resep optik, pemantauan kurir GPS real-time, dan pelunasan pembayaran. | Dashboard Pelanggan, Form Buat Layanan, Tracking GPS, & Halaman Pembayaran. |
+| `pelanggan` | Pengajuan servis perbaikan/ganti lensa, unggah resep optik, melihat lokasi kurir tersimpan/simulasi, dan simulasi pelunasan. | Dashboard Pelanggan, Form Buat Layanan, Tracking, & Halaman Simulasi Pembayaran. |
 | `admin` | Verifikasi pengajuan, evaluasi kerusakan kacamata di laboratorium, penetapan rincian biaya resmi, penugasan kurir logistik, dan manajemen pesanan. | Panel Admin Optik, Manajemen Data Layanan, Pengaturan Biaya & Status, Penugasan Kurir. |
-| `kurir` | Melaksanakan tugas operasional penjemputan dan pengantaran kacamata, menyiarkan posisi GPS terkini, dan melayani pembayaran kasir di tempat (COD/QRIS). | Dashboard Kurir Logistik, Peta Navigasi Kurir, Penyiaran Koordinat GPS, Kasir di Tempat. |
+| `kurir` | Melaksanakan penjemputan/pengantaran, mengirim snapshot lokasi GPS perangkat melalui tindakan manual, dan menjalankan simulasi pembayaran COD/QRIS. | Dashboard Kurir Logistik, pengiriman snapshot koordinat, simulasi kasir. |
 
 ---
 
 ## Fitur Inti
 
-Status seluruh fitur inti ditandai secara objektif: **[Ada]** = telah terimplementasi penuh di kode dan teruji di unit test.
+Status fitur menjelaskan cakupan aktual kode; label **[Parsial/Mode Demo]** berarti ada bagian yang hanya simulasi atau belum terintegrasi dengan layanan eksternal.
 
 1. **[Ada] Autentikasi & RBAC Multi-Role** — Otentikasi sesi berbasis JWT token dengan 3 peran otorisasi terisolasi (`pelanggan`, `admin`, `kurir`).
 2. **[Ada] Pengajuan Layanan Antar-Jemput Kacamata** — Formulir permohonan dinamis mencakup jenis servis (perbaikan frame, penggantian lensa, kombinasi), model frame, tanggal & jam jemput, serta alamat penjemputan.
 3. **[Ada] Unggah Foto Fisik Kacamata & Resep Optik (Opsional)** — Penyimpanan media berbasis disk server (`/uploads/`) dan database cloud (`MEDIUMTEXT`) dengan validasi tipe file gambar (JPG, PNG, WEBP), batasan ukuran maksimal 5 MB, serta modal pratinjau interaktif Lightbox Zoom. Fitur ini bersifat opsional (pelanggan dapat melampirkan foto kacamata rusak / resep dokter atau mengajukan layanan tanpa mengunggah foto).
 4. **[Ada] Siklus Status Layanan 6 Tahapan (State Machine)** — Alur status deterministik dan terkontrol: `pengajuan` → `dijadwalkan` → `diambil` → `diproses` → `diantar` → `selesai`.
-5. **[Ada] Pemantauan Kurir Real-Time (Live GPS & Google Maps)** — Integrasi HTML Google Maps Indonesia (Jakarta & Tangerang) serta peta jalan Leaflet OpenStreetMap dengan radius lokal terdekat (< 500 meter).
-6. **[Ada] Integrasi Payment Gateway Multi-Metode** — Simulasi Midtrans mendukung 8 metode pembayaran: QRIS Standar Bank Indonesia (EMVCo & CRC16), 4 Virtual Account bank (BCA, BNI, BRI, Mandiri), 2 e-Wallet (GoPay, ShopeePay), dan COD tunai.
-7. **[Ada] Dasbor Operasional Kurir & Kasir di Tempat** — Antarmuka khusus kurir untuk memantau tugas harian, memperbarui status penjemputan, menyiarkan koordinat satelit, dan melayani kasir pelunasan COD/QRIS di lokasi pelanggan.
+5. **[Parsial/Mode Demo] Lokasi Kurir & Simulasi Perjalanan** — Kurir dapat mengirim satu snapshot koordinat dari geolokasi browser secara manual. Jika izin/lokasi tidak tersedia, aplikasi memakai koordinat contoh. Halaman pelanggan menampilkan lokasi tersimpan dan simulasi visual; bukan pelacakan GPS kontinu atau jaminan akurasi/radius. Peta bergantung pada data penyedia peta yang tersedia.
+6. **[Parsial/Mode Demo] Pembayaran Multi-Metode** — Default tetap simulasi lokal tanpa uang riil. Integrasi checkout Midtrans Sandbox tersedia secara opsional melalui `PAYMENT_MODE=midtrans-sandbox`; status lunas hanya diperbarui setelah webhook tervalidasi. Integrasi produksi belum diaktifkan.
+7. **[Parsial/Mode Demo] Dasbor Operasional Kurir & Kasir** — Antarmuka kurir untuk melihat tugas, memperbarui status, dan mengirim snapshot lokasi saat diminta. Jika geolokasi ditolak, fallback lokasi bersifat contoh/demo. Pelunasan COD/QRIS hanya memperbarui data demo.
 8. **[Ada] Manajemen Armada Kurir** — Master data armada kurir internal optik dengan plat nomor B resmi wilayah Jakarta & Tangerang (`B 4589 AB`, `B 3120 TNG`, `B 6742 BSD`).
-9. **[Ada] Audit Trail & Riwayat Status Layanan** — Pencatatan kronologis otomatis pada setiap mutasi status layanan, mencatat stempel waktu, status sebelum/sesudah, nama petugas pencatat, dan catatan keterangan.
-10. **[Ada] Integrasi WhatsApp Gateway Otomatis** — Pengiriman pesan konfirmasi otomatis ke nomor WhatsApp pelanggan secara langsung melalui integrasi tautan WhatsApp (*deep-link* wa.me) dan notifikasi logger otomatis dengan sanitasi nomor telepon internasional (+62), serta notifikasi email otomatis (Nodemailer).
+9. **[Ada] Audit Trail & Riwayat Status Layanan** — Setiap pengajuan dan transisi status yang sah disimpan secara transaksional, termasuk status sebelum/sesudah, waktu, aktor, dan catatan.
+10. **[Mode Demo] Pratinjau Notifikasi Email & WhatsApp** — Sistem membentuk pratinjau pesan untuk kedua kanal dengan penanda `sent: false`. Tidak ada email atau pesan WhatsApp yang dikirim; konfigurasi SMTP tidak mengubah perilaku ini.
+
+### Uji Integrasi Pembayaran Midtrans Sandbox (Opsional)
+
+Mode pembayaran tetap **demo** secara default. Integrasi Sandbox dapat diuji dengan akun merchant. Dukungan kode untuk endpoint produksi tersedia tetapi sengaja dikunci dan belum siap diaktifkan sebelum checklist pra-rilis di bawah terpenuhi.
+
+1. Buat akun merchant Midtrans dan ambil **Server Key Sandbox** dari dashboard sandbox. Jangan gunakan Client Key/Server Key produksi.
+2. Buat file `.env` di root project (sejajar dengan `docker-compose.yml`) dengan isi:
+   ```env
+   PAYMENT_MODE=midtrans-sandbox
+   MIDTRANS_SERVER_KEY=SB-Mid-server-...
+   FRONTEND_URL=http://localhost:3000
+   ```
+   Simpan Server Key hanya di `.env` lokal atau secret manager. Jangan commit atau kirimkan key ke chat.
+3. Jika menjalankan aplikasi di Docker, expose backend lokal ke internet dengan tunnel HTTPS (misalnya ngrok), lalu daftarkan URL notifikasi di dashboard Midtrans Sandbox:
+   ```text
+   https://<alamat-tunnel>/api/payments/midtrans/notification
+   ```
+   Tunnel harus tetap berjalan ketika tes pembayaran dilakukan. Tanpa URL webhook yang dapat dijangkau Midtrans, pembayaran browser dapat kembali ke aplikasi tetapi status belum akan terkonfirmasi.
+4. Rebuild backend agar konfigurasi terbaca:
+   ```powershell
+   docker compose up --build -d backend
+   docker compose logs --tail=80 backend
+   ```
+   Buka halaman pembayaran pelanggan, lalu klik **Lanjutkan ke Checkout Sandbox**. Selesaikan transaksi menggunakan instruksi/data uji yang disediakan dashboard Midtrans Sandbox.
+5. Setelah kembali ke aplikasi, status berubah menjadi lunas hanya jika notifikasi memiliki signature valid, statusnya diverifikasi ulang ke API Midtrans Sandbox, dan nominal/order cocok. Endpoint konfirmasi demo manual ditolak saat mode sandbox aktif.
+
+Mode Sandbox tidak memindahkan uang sungguhan. **Jangan aktifkan transaksi produksi dahulu.** Aktivasi live membutuhkan semua hal berikut yang harus dilakukan pemilik usaha:
+
+- Akun merchant Midtrans telah lolos verifikasi dan diizinkan menerima transaksi produksi.
+- Domain aplikasi milik Anda, HTTPS aktif, privacy/refund/terms dan rincian usaha sudah siap.
+- Sandbox telah lulus uji checkout, webhook, transaksi batal/kedaluwarsa, pengembalian, dan rekonsiliasi.
+- Siapkan environment produksi terpisah. Gunakan secret manager platform hosting; jangan simpan key produksi dalam repo atau bagikan lewat chat:
+  ```env
+  NODE_ENV=production
+  PAYMENT_MODE=midtrans-production
+  PAYMENT_ENABLE_LIVE=true
+  MIDTRANS_PRODUCTION_SERVER_KEY=<simpan di secret manager>
+  FRONTEND_URL=https://<domain-aplikasi-anda>
+  ```
+- Daftarkan webhook **produksi** `https://<domain-api-anda>/api/payments/midtrans/notification` pada dashboard Midtrans produksi.
+- Siapkan hosting publik dan database produksi dengan kredensial non-default, backup/pemantauan, CORS dan firewall yang dibatasi, serta HTTPS. Compose lokal saat ini untuk development dan tidak boleh dipakai begitu saja sebagai deployment produksi.
+
+Jika salah satu prasyarat belum siap, biarkan `PAYMENT_MODE=demo`. Pemilik project harus mengurus verifikasi akun merchant dan konfigurasi infrastrukturnya sendiri; kode tidak dapat membuat atau menyetujui akun/identitas bisnis atas nama pemilik. Pembayaran produksi belum diaktifkan atau diverifikasi.
 
 ---
 
@@ -485,7 +528,7 @@ npm --prefix frontend install
 ```bash
 npm --prefix backend test
 ```
-*Ekspektasi Hasil:* 17 test suites, 200 unit tests **100% LULUS (0 FAILED)**.
+*Ekspektasi Hasil saat ini:* 18 test suites, 214 unit tests **100% LULUS (0 FAILED)**.
 
 ### 4. Build Produksi Frontend
 ```bash
@@ -527,8 +570,8 @@ docker compose ps
 * **Health Check API:** [http://localhost:5000/api/health](http://localhost:5000/api/health)
 * **Kredensial Akun Demo (Password: `password123`):**
   - **Administrator:** `admin@optik.com` (Kelola pesanan, assign kurir, update biaya servis).
-  - **Pelanggan Utama:** `pelanggan@gmail.com` atau `bahrul@gmail.com` (Pesan layanan kacamata, lacak kurir GPS, bayar QRIS).
-  - **Kurir Lapangan:** `kurir@gmail.com` (Armada Plat B `B 3120 TNG` / `B 4589 AB`, broadcast GPS satelit, kasir COD/QRIS).
+  - **Pelanggan Utama:** `pelanggan@gmail.com` atau `bahrul@gmail.com` (Pesan layanan, lihat lokasi tersimpan/simulasi kurir, dan uji simulasi pembayaran).
+  - **Kurir Lapangan:** `kurir@gmail.com` (Kelola tugas, kirim snapshot lokasi perangkat jika diizinkan, dan uji simulasi COD/QRIS).
 
 ---
 
@@ -543,15 +586,15 @@ docker compose ps
 * **SQL Injection Prevention:** 100% query database menggunakan parameter binding (`?`) pada `mysql2/promise`.
 * **Enkripsi Kata Sandi:** Hashing kata sandi satu arah menggunakan BCrypt dengan 10 salt rounds.
 
-### 2. Format Log Aman (Zero PII & Credential Leakage)
-Sistem mematuhi standar pencatatan log tanpa mengekspos kata sandi, token rahasia, maupun data pribadi pelanggan:
+### 2. Contoh Format Log (Ilustrasi, Bukan Bukti Transaksi)
+Baris berikut hanya contoh format dokumentasi, bukan log hasil pengujian atau bukti transaksi nyata. Data GPS/transaksi adalah data contoh:
 ```text
 [2026-10-29T14:40:12.102Z] [AUTH_SUCCESS] User ID: 2 | Email: bahrul@gmail.com | Role: pelanggan | Client-IP: 127.0.0.1
 [2026-10-29T14:41:05.412Z] [ORDER_CREATED] Layanan ID #4 created | User ID: 2 | Jenis: perbaikan_dan_lensa | Pickup: BSD Tangerang
 [2026-10-29T14:42:18.890Z] [KURIR_ASSIGN] Layanan ID #4 assigned to Kurir ID #1 (Bambang Wijaya - Armada: B 3120 TNG)
-[2026-10-29T14:43:40.231Z] [GPS_BROADCAST] Kurir ID #1 broadcast: Lat -6.2088, Lng 106.8456 | Status: Menuju lokasi
-[2026-10-29T14:44:15.540Z] [NOTIFICATION] WhatsApp notification queued for Customer: 0812****7890 | Status Event: DIJADWALKAN
-[2026-10-29T14:45:00.672Z] [PAYMENT_SETTLED] Layanan ID #4 | TxID: MIDTRANS-1730... | Gross: Rp 150.000 | Method: QRIS (CRC16: 4C2F)
+[contoh] [COURIER_LOCATION] Layanan #4 | snapshot lokasi perangkat atau koordinat fallback demo
+[contoh] [NOTIFICATION_PREVIEW] Kanal: WhatsApp | Status: dibuat sebagai pratinjau | Terkirim: false
+[contoh] [PAYMENT_DEMO] Layanan #4 | Referensi: DEMO-... | Status: simulasi, bukan pembayaran riil
 ```
 
 ### 3. Matriks Penyebab Error Runtime & Tindakan Perbaikannya
@@ -580,7 +623,7 @@ RPLApp/
 │   ├── routes/        →   Definisi endpoint API
 │   ├── database/      →   Skema SQL (DDL)
 │   ├── utils/         →   Helper functions
-│   ├── tests/         →   200 unit tests
+│   ├── tests/         →   214 unit tests
 │   └── server.js      →   Entry point
 ├── frontend/          → 🎨 Client SPA (React 18 + Router v6)
 │   └── src/
@@ -617,8 +660,8 @@ npm run test:fail
 
 > ⚠️ **Efek Run Gagal:** Pengujian mengembalikan kode keluar 1, auto-build dibatalkan, dan rilis ke server produksi diblokir untuk mencegah kerusakan sistem aktif.
 
-#### B. Pengujian Seluruh 200 Unit Tests Lolos 100% (Green Run - Exit Code 0)
-Eksekusi 200 skenario pengujian otomatis pada 17 test suites lulus 100% tanpa kegagalan:
+#### B. Bukti Historis Pengujian 200 Unit Tests Lolos
+Tangkapan layar berikut mendokumentasikan hasil pada saat suite berisi 200 test. Suite saat ini memiliki 214 test pada 18 test suites:
 ```powershell
 # Dijalankan di Windows PowerShell
 cd backend
@@ -626,7 +669,7 @@ npm test
 ```
 ![Tangkapan Layar Seluruh 200 Unit Tests Lolos Hijau](docs/screenshots/02_p11_unit_test_passed_green.png)
 
-> ✅ **Efek Run Lolos:** Seluruh 200 tes lulus hijau (Exit Code 0), auto-build frontend & backend berjalan otomatis, dan pipeline menerbitkan aplikasi ke status *Live*.
+> ✅ **Hasil historis:** 200 tes lulus pada saat bukti ini diambil. Verifikasi terbaru dicatat pada bagian Target Keberhasilan.
 
 ### 2. Bukti Pipeline CI/CD GitHub Actions di Windows Runner (`windows-latest`)
 Workflow GitHub Actions menjalankan pengujian otomatis di atas runner Windows Server dan menerbitkan situs ke GitHub Pages:
@@ -645,10 +688,11 @@ Formulir pengajuan servis otomatis mendeteksi bentrok kuota kurir, menjelaskan a
 
 ## Target Keberhasilan
 
-Target berikut merupakan sasaran performa produk yang telah divalidasi melalui serangkaian pengujian:
+Target berikut adalah sasaran, bukan klaim hasil terukur. Pengukuran performa formal belum dijalankan:
 
-- Waktu respon pencarian data layanan: **< 100 ms** (terpenuhi melalui indexing database 3NF).
-- Akurasi pemantauan rute kurir lapangan: **radius < 500 meter** dari lokasi pelanggan di wilayah Jakarta & Tangerang (terpenuhi).
-- Kecepatan pemrosesan transaksi pembayaran: **real-time (< 3 detik)** dengan verifikasi token transaksi unik (terpenuhi).
-- Kualitas dan keandalan kode sistem: **100% lulus pengujian otomatis** (200 dari 200 unit tests PASSED tanpa kegagalan).
-- Standar aksesibilitas dan tampilan antarmuka: **100% responsif mobile & desktop** tanpa ketergantungan framework CSS pihak ketiga.
+- Waktu respon pencarian data layanan: target **< 100 ms** — **belum diukur** dengan benchmark.
+- Akurasi pemantauan rute kurir lapangan: target **radius < 500 meter** — **belum diverifikasi** menggunakan pengukuran GPS lapangan.
+- Kecepatan pembayaran: target **< 3 detik** — **belum dapat diverifikasi** karena payment gateway masih mode demo.
+- Kualitas kode: **214/214 tes backend otomatis lulus** dan frontend production build berhasil. Koneksi backend ke MySQL serta tabel transaksi/audit telah diverifikasi di Docker. Checkout Midtrans Sandbox belum diuji end-to-end karena Server Key sandbox dan webhook HTTPS publik belum dikonfigurasi.
+- Rilis dan otomasi CI/CD adalah **fitur tambahan di luar target awal**, bukan kriteria penerimaan inti.
+- Responsivitas mobile & desktop belum memiliki hasil audit aksesibilitas formal.

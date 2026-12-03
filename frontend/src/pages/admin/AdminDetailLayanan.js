@@ -4,6 +4,15 @@ import api from '../../utils/api';
 import LiveMapKurir from '../../components/LiveMapKurir';
 import SuccessOverlay from '../../components/SuccessOverlay';
 
+const STATUS_LABELS = {
+  pengajuan: 'Menunggu Konfirmasi',
+  dijadwalkan: 'Penjemputan Dijadwalkan',
+  diambil: 'Sedang Dijemput Kurir',
+  diproses: 'Sedang Dikerjakan di Optik',
+  diantar: 'Sedang Diantar ke Pelanggan',
+  selesai: 'Selesai'
+};
+
 /**
  * Halaman Detail & Manajemen Layanan (Admin)
  * Menyediakan:
@@ -117,18 +126,16 @@ const AdminDetailLayanan = () => {
         tracking_status: trackingStatus,
       };
 
-      try {
-        await api.put(`/layanan/${id}/status`, payload);
-      } catch (err1) {
-        try {
-          await api.put(`/layanan/${id}`, payload);
-        } catch (err2) {
-          await api.put(`/admin/layanan/${id}`, payload);
-        }
-      }
+      const response = await api.put(`/layanan/${id}/status`, payload);
 
-      setSuccess('Seluruh data layanan & kurir berhasil diperbarui!');
-      fetchTracking();
+      const simulatedChannels = (response.data?.notifications || []).map((item) => item.channel).join(' dan ');
+      setSuccess(
+        simulatedChannels
+          ? `Data layanan diperbarui. Pratinjau notifikasi ${simulatedChannels} dibuat dalam mode demo; tidak dikirim.`
+          : 'Data layanan dan kurir berhasil diperbarui.'
+      );
+      await fetchDetail();
+      await fetchTracking();
     } catch (err) {
       console.error('Gagal memperbarui status:', err);
       setError(err.response?.data?.message || 'Gagal memperbarui status layanan.');
@@ -251,6 +258,9 @@ const AdminDetailLayanan = () => {
     if (!kurirNama) setKurirNama('Agus Pratama');
     if (!kurirTelepon) setKurirTelepon('0812-3456-7890');
   };
+
+  const canSetStatus = (status) =>
+    status === layanan?.status || layanan?.status_berikutnya?.includes(status);
 
   return (
     <div style={{ maxWidth: '1060px', margin: '0 auto' }}>
@@ -494,12 +504,9 @@ const AdminDetailLayanan = () => {
                 onChange={(e) => setStatusDipilih(e.target.value)}
                 required
               >
-                <option value="pengajuan">Menunggu Konfirmasi (pengajuan)</option>
-                <option value="dijadwalkan">Penjemputan Dijadwalkan (dijadwalkan)</option>
-                <option value="diambil">Sedang Dijemput Kurir (diambil)</option>
-                <option value="diproses">Sedang Dikerjakan di Optik (diproses)</option>
-                <option value="diantar">Sedang Diantar ke Pelanggan (diantar)</option>
-                <option value="selesai">Selesai (selesai)</option>
+                {[layanan?.status, ...(layanan?.status_berikutnya || [])].filter(Boolean).map((status) => (
+                  <option key={status} value={status}>{STATUS_LABELS[status] || status} ({status})</option>
+                ))}
               </select>
             </div>
 
@@ -558,6 +565,7 @@ const AdminDetailLayanan = () => {
                 <button
                   type="button"
                   onClick={() => handleApplyPreset('dijadwalkan', 'Kurir bersiap berangkat menuju alamat penjemputan')}
+                  disabled={!canSetStatus('dijadwalkan')}
                   className="btn btn-sm btn-outline"
                   style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
                 >
@@ -566,6 +574,7 @@ const AdminDetailLayanan = () => {
                 <button
                   type="button"
                   onClick={() => handleApplyPreset('diambil', 'Kurir dalam perjalanan menjemput kacamata')}
+                  disabled={!canSetStatus('diambil')}
                   className="btn btn-sm btn-outline"
                   style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
                 >
@@ -574,6 +583,7 @@ const AdminDetailLayanan = () => {
                 <button
                   type="button"
                   onClick={() => handleApplyPreset('diproses', 'Kacamata tiba di lab optik, teknisi sedang memperbaiki')}
+                  disabled={!canSetStatus('diproses')}
                   className="btn btn-sm btn-outline"
                   style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
                 >
@@ -582,6 +592,7 @@ const AdminDetailLayanan = () => {
                 <button
                   type="button"
                   onClick={() => handleApplyPreset('diantar', 'Kacamata selesai diperbaiki, kurir mengantar kembali')}
+                  disabled={!canSetStatus('diantar')}
                   className="btn btn-sm btn-outline"
                   style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
                 >
@@ -590,6 +601,7 @@ const AdminDetailLayanan = () => {
                 <button
                   type="button"
                   onClick={() => handleApplyPreset('selesai', 'Kacamata telah diterima pelanggan dengan baik')}
+                  disabled={!canSetStatus('selesai')}
                   className="btn btn-sm btn-outline"
                   style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
                 >

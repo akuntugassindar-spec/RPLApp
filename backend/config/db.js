@@ -93,6 +93,7 @@ const ensureTableColumns = async (connection) => {
         status_pembayaran ENUM('menunggu_pembayaran', 'lunas', 'kedaluwarsa', 'batal') DEFAULT 'menunggu_pembayaran',
         qr_code_url VARCHAR(255) DEFAULT NULL,
         va_number VARCHAR(50) DEFAULT NULL,
+        gateway_redirect_url TEXT DEFAULT NULL,
         waktu_pembayaran TIMESTAMP NULL DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT fk_pembayaran_layanan FOREIGN KEY (layanan_id) REFERENCES layanan(id) ON DELETE CASCADE
@@ -115,6 +116,14 @@ const ensureTableColumns = async (connection) => {
     `);
   } catch (tableErr) {
     // Abaikan jika tabel sudah ada atau ada constraint issue
+  }
+
+  try {
+    await connection.query('ALTER TABLE pembayaran ADD COLUMN gateway_redirect_url TEXT DEFAULT NULL');
+  } catch (err) {
+    if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') {
+      console.error('[Database Migration Error] Gagal menambahkan gateway_redirect_url:', err.message);
+    }
   }
 
   // Pastikan role enum pada tabel users mendukung 'kurir'

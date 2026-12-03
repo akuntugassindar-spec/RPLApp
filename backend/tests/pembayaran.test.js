@@ -22,6 +22,8 @@ const {
   VALID_METODE_PEMBAYARAN,
   VALID_STATUSES,
   prosesPembayaran,
+  konfirmasiPembayaran,
+  createDemoPaymentDetail,
   updateTrackingKurir,
 } = require('../controllers/layananController');
 
@@ -46,6 +48,131 @@ const mockRes = () => {
 describe('User Story #5: Pembayaran Gateway & Live Tracking Kurir', () => {
 
   // --- Payment Gateway ---
+
+  it('Konfirmasi manual ditolak saat mode Midtrans Sandbox aktif', async () => {
+    const originalMode = process.env.PAYMENT_MODE;
+    process.env.PAYMENT_MODE = 'midtrans-sandbox';
+    const res = mockRes();
+    try {
+      await konfirmasiPembayaran(
+        { params: { id: 14 }, user: { id: 2, role: 'pelanggan' } },
+        res
+      );
+      assert.strictEqual(res.getStatus(), 409);
+      assert.match(res.getJson().message, /notifikasi Midtrans/i);
+    } finally {
+      if (originalMode === undefined) delete process.env.PAYMENT_MODE;
+      else process.env.PAYMENT_MODE = originalMode;
+    }
+  });
+
+  it('Inisialisasi pembayaran demo tersimpan dan refresh memakai transaksi pending yang sama', async () => {
+    const originalGetConnection = db.getConnection;
+    let pendingPayment = null;
+    const queries = [];
+    const connection = {
+      async beginTransaction() {},
+      async query(sql, params) {
+        queries.push({ sql, params });
+        if (sql.includes('SELECT * FROM layanan')) {
+          return [[{ id: 14, user_id: 2, total_biaya: 125000, status_pembayaran: 'belum_bayar' }], []];
+        }
+        if (sql.includes('SELECT id, id_transaksi, metode_pembayaran')) {
+          return [pendingPayment ? [pendingPayment] : [], []];
+        }
+        if (sql.includes('INSERT INTO pembayaran')) {
+          pendingPayment = {
+            id: 3,
+            id_transaksi: params[1],
+            metode_pembayaran: params[2],
+            nominal: params[3]
+          };
+        }
+        return [{ affectedRows: 1 }, []];
+      },
+      async commit() {},
+      async rollback() {},
+      release() {}
+    };
+    db.getConnection = async () => connection;
+    const makeRes = () => ({
+      statusCode: null,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    });
+
+    try {
+      const req = { params: { id: 14 }, body: { metode_pembayaran: 'qris' }, user: { id: 2, role: 'pelanggan' } };
+      const firstRes = makeRes();
+      await prosesPembayaran(req, firstRes);
+      const firstTransaction = firstRes.body.data.transaction_id;
+      const secondRes = makeRes();
+      await prosesPembayaran(req, secondRes);
+
+      assert.strictEqual(firstRes.statusCode, 200);
+      assert.strictEqual(firstRes.body.data.mode, 'demo');
+      assert.strictEqual(firstRes.body.data.gross_amount, 125000);
+      assert.strictEqual(firstRes.body.data.payment_detail.mode, 'demo');
+      assert.match(firstRes.body.data.payment_detail.keterangan, /tidak dapat dipindai/i);
+      assert.strictEqual(firstRes.body.data.payment_detail.qr_image, undefined);
+      assert.strictEqual(secondRes.body.data.transaction_id, firstTransaction);
+      assert.strictEqual(queries.filter(({ sql }) => sql.includes('INSERT INTO pembayaran')).length, 1);
+      assert.ok(queries.some(({ sql }) => sql.includes("status_pembayaran = 'menunggu_pembayaran'")));
+    } finally {
+      db.getConnection = originalGetConnection;
+    }
+  });
+
+  it('Konfirmasi demo hanya melunasi transaksi aktif dan mencatat waktu pembayaran', async () => {
+    const originalGetConnection = db.getConnection;
+    const queries = [];
+    const connection = {
+      async beginTransaction() {},
+      async query(sql, params) {
+        queries.push({ sql, params });
+        if (sql.includes('SELECT id, user_id, status_pembayaran')) {
+          return [[{ id: 14, user_id: 2, status_pembayaran: 'menunggu_pembayaran', id_transaksi_pembayaran: 'DEMO-14-123' }], []];
+        }
+        if (sql.includes('SELECT id, id_transaksi')) {
+          return [[{ id: 8, id_transaksi: 'DEMO-14-123' }], []];
+        }
+        return [{ affectedRows: 1 }, []];
+      },
+      async commit() {},
+      async rollback() {},
+      release() {}
+    };
+    db.getConnection = async () => connection;
+    const res = mockRes();
+
+    try {
+      await konfirmasiPembayaran(
+        { params: { id: 14 }, user: { id: 2, role: 'pelanggan' } },
+        res
+      );
+      assert.strictEqual(res.getStatus(), 200);
+      assert.strictEqual(res.getJson().data.mode, 'demo');
+      assert.strictEqual(res.getJson().data.status_pembayaran, 'lunas');
+      assert.ok(queries.some(({ sql }) => sql.includes("waktu_pembayaran = CURRENT_TIMESTAMP")));
+      assert.ok(queries.some(({ sql }) => sql.includes("UPDATE layanan SET status_pembayaran = 'lunas'")));
+    } finally {
+      db.getConnection = originalGetConnection;
+    }
+  });
+
+  it('Detail pembayaran demo tidak membuat QR atau tautan pembayaran riil', () => {
+    const qris = createDemoPaymentDetail('qris', 'DEMO-14-123');
+    const virtualAccount = createDemoPaymentDetail('bca_va', 'DEMO-14-123');
+    const ewallet = createDemoPaymentDetail('gopay', 'DEMO-14-123');
+
+    assert.strictEqual(qris.mode, 'demo');
+    assert.strictEqual(qris.qr_image, undefined);
+    assert.match(qris.keterangan, /tidak dapat dipindai/i);
+    assert.match(virtualAccount.keterangan, /tidak terdaftar/i);
+    assert.strictEqual(ewallet.link, undefined);
+    assert.match(ewallet.keterangan, /tidak membuka aplikasi/i);
+  });
 
   it('AC-1: Sistem mendukung 8 metode pembayaran yang diwajibkan', () => {
     const required = ['qris', 'bca_va', 'bni_va', 'bri_va', 'mandiri_va', 'gopay', 'shopeepay', 'cod'];
@@ -167,4 +294,3 @@ describe('User Story #5: Pembayaran Gateway & Live Tracking Kurir', () => {
     });
   });
 });
-

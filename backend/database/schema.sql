@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS pembayaran (
     status_pembayaran ENUM('menunggu_pembayaran', 'lunas', 'kedaluwarsa', 'batal') DEFAULT 'menunggu_pembayaran',
     qr_code_url VARCHAR(255) DEFAULT NULL,
     va_number VARCHAR(50) DEFAULT NULL,
+    gateway_redirect_url TEXT DEFAULT NULL,
     waktu_pembayaran TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_pembayaran_layanan FOREIGN KEY (layanan_id) REFERENCES layanan(id) ON DELETE CASCADE

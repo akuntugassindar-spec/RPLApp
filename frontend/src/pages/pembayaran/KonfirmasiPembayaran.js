@@ -3,21 +3,23 @@ import { useParams, Link } from 'react-router-dom';
 import api from '../../utils/api';
 
 /**
- * Halaman Konfirmasi & Bukti Pembayaran Digital (Invoice / Struk Lunas)
- * Menampilkan rincian transaksi resmi, nomor referensi pembayaran Midtrans,
- * informasi pelanggan, jenis layanan, serta tombol cetak struk.
+ * Halaman ringkasan pembayaran demo (bukan bukti transaksi uang riil).
+ * Menampilkan referensi demo, informasi pelanggan, jenis layanan, dan tombol cetak.
  */
 const KonfirmasiPembayaran = () => {
   const { id } = useParams();
   const [layanan, setLayanan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [paymentMode, setPaymentMode] = useState('demo');
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get(`/layanan/${id}`);
       setLayanan(res.data?.data || res.data);
+      const configRes = await api.get('/payments/config');
+      setPaymentMode(configRes.data?.data?.mode || 'demo');
     } catch (err) {
       setError('Gagal memuat bukti pembayaran.');
     } finally {
@@ -51,7 +53,8 @@ const KonfirmasiPembayaran = () => {
   }
 
   const totalBiaya = Number(layanan.total_biaya || 150000);
-  const trxId = layanan.id_transaksi_pembayaran || `MIDTRANS-SETTLED-${id}`;
+  const isLunas = layanan.status_pembayaran === 'lunas';
+  const trxId = layanan.id_transaksi_pembayaran || `DEMO-${id}`;
 
   return (
     <div style={{ maxWidth: '650px', margin: '0 auto', paddingBottom: '3rem' }}>
@@ -77,8 +80,14 @@ const KonfirmasiPembayaran = () => {
             Jl. Pemuda No. 48, Surabaya &bull; Telp: (031) 5678-9012
           </p>
 
-          <div style={{ display: 'inline-block', backgroundColor: '#dcfce7', color: '#15803d', padding: '0.35rem 1rem', borderRadius: '999px', fontWeight: 800, fontSize: '0.9rem', marginTop: '0.75rem' }}>
-            STATUS: LUNAS (TERVERIFIKASI)
+          <div style={{ display: 'inline-block', backgroundColor: isLunas ? '#dcfce7' : '#fef3c7', color: isLunas ? '#15803d' : '#b45309', padding: '0.35rem 1rem', borderRadius: '999px', fontWeight: 800, fontSize: '0.9rem', marginTop: '0.75rem' }}>
+            {isLunas
+              ? paymentMode === 'midtrans-production'
+                ? 'STATUS: LUNAS (MIDTRANS)'
+                : paymentMode === 'midtrans-sandbox' ? 'STATUS: LUNAS (SANDBOX, BUKAN PRODUKSI)' : 'STATUS: LUNAS (DEMO - TIDAK TERVERIFIKASI)'
+              : paymentMode === 'midtrans-production'
+                ? 'STATUS: MENUNGGU PEMBAYARAN'
+                : paymentMode === 'midtrans-sandbox' ? 'STATUS: BELUM LUNAS (SANDBOX)' : 'STATUS: BELUM LUNAS (DEMO)'}
           </div>
         </div>
 
@@ -95,15 +104,15 @@ const KonfirmasiPembayaran = () => {
             </tr>
             <tr>
               <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>Waktu Pembayaran:</td>
-              <td style={{ textAlign: 'right' }}>{new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} WIB</td>
+              <td style={{ textAlign: 'right' }}>{layanan.waktu_pembayaran || 'Tidak tersedia'}</td>
             </tr>
             <tr>
               <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>Nama Pelanggan:</td>
               <td style={{ fontWeight: 600, textAlign: 'right' }}>{layanan.nama_pelanggan || layanan.pelanggan?.nama || '-'}</td>
             </tr>
             <tr>
-              <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>Metode Pembayaran:</td>
-              <td style={{ fontWeight: 700, textAlign: 'right', textTransform: 'uppercase' }}>{layanan.metode_pembayaran || 'QRIS'}</td>
+              <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>{paymentMode.startsWith('midtrans-') ? 'Metode Pembayaran:' : 'Metode Simulasi:'}</td>
+              <td style={{ fontWeight: 700, textAlign: 'right', textTransform: 'uppercase' }}>{layanan.metode_pembayaran || 'Belum dipilih'}</td>
             </tr>
           </tbody>
         </table>
@@ -131,7 +140,13 @@ const KonfirmasiPembayaran = () => {
 
         {/* Footer Invoice */}
         <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', borderTop: '1px dashed #cbd5e1', paddingTop: '1rem' }}>
-          <p style={{ margin: 0 }}>Simpan bukti pembayaran digital ini sebagai tanda terima sah.</p>
+          <p style={{ margin: 0 }}>
+            {paymentMode === 'midtrans-sandbox'
+              ? 'Ini adalah bukti transaksi sandbox untuk pengujian, bukan bukti pembayaran produksi.'
+              : paymentMode === 'midtrans-production'
+                ? 'Pembayaran dikonfirmasi oleh Midtrans.'
+                : 'Ini adalah invoice demo, bukan bukti pembayaran riil.'}
+          </p>
           <p style={{ margin: '0.25rem 0 0 0' }}>Terima kasih atas kepercayaan Anda kepada OptikExpress.</p>
         </div>
       </div>
@@ -140,4 +155,3 @@ const KonfirmasiPembayaran = () => {
 };
 
 export default KonfirmasiPembayaran;
-

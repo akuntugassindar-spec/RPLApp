@@ -7,10 +7,10 @@ import LiveMapKurir from '../../components/LiveMapKurir';
  * Halaman Detail Permintaan Layanan (Pelanggan)
  * Fitur Lengkap:
  * 1. Timeline Status Pengerjaan Real-time
- * 2. Pelacakan Langsung Armada Kurir (Live GPS Radar Map, Rute Vektor, Simulasi Live, & Auto-Poll)
+ * 2. Pelacakan lokasi tersimpan dan simulasi visual perjalanan kurir
  * 3. Informasi Lengkap Kacamata & Alamat Penjemputan
  * 4. Foto Fisik Kerusakan Frame & Resep Dokter (dengan Lightbox Zoom)
- * 5. Pembayaran Interaktif Multi-Metode (QRIS langsung muncul, VA Bank dengan tombol Salin, GoPay, COD)
+ * 5. Ringkasan pembayaran demo dengan tautan ke halaman pembayaran
  */
 const DetailLayanan = () => {
   const { id } = useParams();
@@ -27,6 +27,8 @@ const DetailLayanan = () => {
   const [simulasiPersen, setSimulasiPersen] = useState(null);
   const [simulasiKeterangan, setSimulasiKeterangan] = useState('');
   const timerSimulasiRef = useRef(null);
+  const simulasiMulaiRef = useRef(null);
+  const durasiSimulasiMs = 20000;
   const [tipePeta, setTipePeta] = useState('osm'); // 'osm' = OpenStreetMap Leaflet, 'svg' = Radar Vector
 
   // Status & Pilihan Pembayaran Langsung di Halaman
@@ -62,36 +64,8 @@ const DetailLayanan = () => {
       setLayanan(data);
 
       if (data) {
-        const trx = data.id_transaksi_pembayaran || `MIDTRANS-${Date.now()}-${data.id || id}`;
-        setTransactionId(trx);
-
-        let initialMetode = 'qris';
-        if (data.metode_pembayaran) {
-          if (data.metode_pembayaran.includes('va')) {
-            initialMetode = 'va';
-            setSelectedVaBank(data.metode_pembayaran);
-          } else {
-            initialMetode = data.metode_pembayaran;
-          }
-        }
-        setActiveMetode(initialMetode);
-
-        // Inisialisasi pembayaran di backend untuk mengambil payload EMVCo QRIS Bank Indonesia
-        try {
-          const payRes = await api.post(`/layanan/${id}/pembayaran`, {
-            metode_pembayaran: initialMetode === 'va' ? (data.metode_pembayaran || 'bca_va') : initialMetode
-          });
-          const payData = payRes.data?.data;
-          if (payData) {
-            setTransactionId(payData.transaction_id || trx);
-            setPaymentDetail(payData.payment_detail || null);
-            if (payData.payment_detail?.qr_image) {
-              setQrCodeUrl(payData.payment_detail.qr_image);
-            }
-          }
-        } catch (ePay) {
-          setQrCodeUrl(`https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=00020101021253033605802ID5912OPTIKEXPRESS6008SURABAYA6304`);
-        }
+        setTransactionId(data.id_transaksi_pembayaran || '');
+        setActiveMetode(data.metode_pembayaran || 'qris');
       }
     } catch (err) {
       console.error('Gagal mengambil detail layanan:', err);
@@ -124,45 +98,48 @@ const DetailLayanan = () => {
     return () => clearInterval(pollInterval);
   }, [fetchDetail, fetchTracking]);
 
-  // Simulasi Pergerakan Kurir Live Radar untuk Pelanggan / Demo
+  useEffect(() => () => clearInterval(timerSimulasiRef.current), []);
+
   const handleMulaiSimulasiKurir = () => {
     if (simulasiBerjalan) {
       clearInterval(timerSimulasiRef.current);
       setSimulasiBerjalan(false);
-      setSimulasiPersen(null);
-      setSimulasiKeterangan('');
       return;
     }
 
+    const progressAwal = simulasiPersen === null || simulasiPersen >= 100 ? 0 : simulasiPersen;
+    simulasiMulaiRef.current = Date.now() - (progressAwal / 100) * durasiSimulasiMs;
+    setSimulasiPersen(progressAwal);
+    setTipePeta('svg');
     setSimulasiBerjalan(true);
-    let p = 15;
-    setSimulasiPersen(p);
-    setSimulasiKeterangan('Kurir menyalakan motor dan bersiap berangkat dari OptikExpress...');
-
-    timerSimulasiRef.current = setInterval(() => {
-      p += 15;
-      if (p >= 100) {
-        p = 100;
-        setSimulasiPersen(100);
-        setSimulasiKeterangan('Kurir telah tiba di alamat tujuan penjemputan/pengantaran!');
+    const updateSimulation = () => {
+      const progress = Math.min(100, Math.floor(((Date.now() - simulasiMulaiRef.current) / durasiSimulasiMs) * 100));
+      const message = progress >= 100
+        ? 'Simulasi selesai: kurir demo tiba di titik tujuan.'
+        : progress < 25
+          ? 'Simulasi dimulai: kurir demo berangkat.'
+          : progress < 50
+            ? 'Kurir demo sedang menempuh rute.'
+            : progress < 75
+              ? 'Kurir demo melanjutkan perjalanan.'
+              : 'Kurir demo mendekati titik tujuan.';
+      setSimulasiPersen(progress);
+      setSimulasiKeterangan(message);
+      if (progress >= 100) {
         clearInterval(timerSimulasiRef.current);
-        setTimeout(() => setSimulasiBerjalan(false), 8000);
-      } else if (p === 30) {
-        setSimulasiPersen(p);
-        setSimulasiKeterangan('Kurir melintasi Jl. Pemuda (Kecepatan: 35 km/jam)');
-      } else if (p === 45) {
-        setSimulasiPersen(p);
-        setSimulasiKeterangan('Kurir melintas di jalur utama menuju wilayah Anda...');
-      } else if (p === 60) {
-        setSimulasiPersen(p);
-        setSimulasiKeterangan('Kurir mendekati gerbang komplek / patokan alamat...');
-      } else if (p === 75) {
-        setSimulasiPersen(p);
-        setSimulasiKeterangan('Kurir berjarak 200 meter dari lokasi Anda...');
-      } else {
-        setSimulasiPersen(p);
+        setSimulasiBerjalan(false);
       }
-    }, 1800);
+    };
+    updateSimulation();
+    timerSimulasiRef.current = setInterval(updateSimulation, 250);
+  };
+
+  const handleResetSimulasiKurir = () => {
+    clearInterval(timerSimulasiRef.current);
+    setSimulasiBerjalan(false);
+    setSimulasiPersen(null);
+    setSimulasiKeterangan('');
+    setTipePeta('osm');
   };
 
   // Handle Pilih Metode Pembayaran
@@ -240,7 +217,7 @@ const DetailLayanan = () => {
     setError('');
     try {
       await api.post(`/layanan/${id}/pembayaran/konfirmasi`);
-      setSuccess('Selamat! Pembayaran Anda berhasil diverifikasi. Status pesanan kini LUNAS.');
+      setSuccess('Simulasi pembayaran berhasil. Tagihan demo ditandai LUNAS; tidak ada transaksi uang riil.');
       fetchDetail();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -321,6 +298,16 @@ const DetailLayanan = () => {
   };
 
   const currentStatus = layanan?.status || 'pengajuan';
+  const notificationPreview = `Halo ${layanan?.nama_pelanggan || 'Pelanggan'}, ${
+    {
+      pengajuan: 'Pengajuan layanan telah diterima.',
+      dijadwalkan: 'Penjemputan kacamata telah dijadwalkan.',
+      diambil: 'Kurir sedang menjemput kacamata.',
+      diproses: 'Kacamata sedang dikerjakan teknisi optik.',
+      diantar: 'Kacamata sedang diantar kembali.',
+      selesai: 'Pengerjaan kacamata telah selesai.'
+    }[currentStatus] || 'Status layanan telah diperbarui.'
+  } Status saat ini: ${currentStatus.toUpperCase()}.`;
   const displayProgress = simulasiPersen !== null
     ? simulasiPersen
     : (trackingData?.persentase_perjalanan || progressMap[currentStatus] || 20);
@@ -331,9 +318,9 @@ const DetailLayanan = () => {
 
   const displayDesc = simulasiKeterangan || trackingData?.status_deskripsi || layanan?.tracking_status || descMap[currentStatus] || 'Kurir dalam perjalanan.';
 
-  const kurirNama = layanan?.kurir_nama || trackingData?.kurir?.nama || 'Agus Pratama';
-  const kurirTelepon = layanan?.kurir_telepon || trackingData?.kurir?.telepon || '0812-3456-7890';
-  const kurirKendaraan = trackingData?.kurir?.kendaraan || 'Honda Vario 160 (B 4589 AB)';
+  const kurirNama = layanan?.kurir_nama || trackingData?.kurir?.nama || 'Kurir demo';
+  const kurirTelepon = layanan?.kurir_telepon || trackingData?.kurir?.telepon || '';
+  const kurirKendaraan = trackingData?.kurir?.kendaraan || 'Informasi kendaraan tidak tersedia';
 
   // Koordinat Titik Tujuan Pelanggan (dari geocoding alamat penjemputan Foto 2)
   const destLat = Number(trackingData?.lokasi_tujuan?.lat) || -6.2205;
@@ -397,6 +384,11 @@ const DetailLayanan = () => {
 
       {success && <div className="alert alert-success" style={{ fontSize: '1rem', fontWeight: 600 }}>{success}</div>}
       {error && <div className="alert alert-danger">{error}</div>}
+      <div className="alert alert-info">
+        <strong>Pratinjau notifikasi demo — tidak dikirim:</strong>
+        <div style={{ marginTop: '0.35rem' }}>Email: {notificationPreview}</div>
+        <div>WhatsApp: {notificationPreview}</div>
+      </div>
 
       {/* Visualisasi Timeline Status */}
       <div className="card" style={{ marginBottom: '1.5rem' }}>
@@ -431,7 +423,7 @@ const DetailLayanan = () => {
       </div>
 
       {/* ==================================================================== */}
-      {/* FITUR 1: PEMANTAUAN LOKASI KURIR REAL-TIME & LIVE RADAR GPS          */}
+      {/* FITUR 1: LOKASI TERSIMPAN DAN SIMULASI PERJALANAN KURIR               */}
       {/* ==================================================================== */}
       <div className="card" style={{ border: '2px solid #38bdf8', backgroundColor: '#f0f9ff', marginBottom: '1.5rem', boxShadow: '0 4px 12px rgba(2, 132, 199, 0.08)' }}>
         <div className="card-header" style={{ borderColor: '#bae6fd', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -439,20 +431,21 @@ const DetailLayanan = () => {
             <span style={{ fontSize: '1.6rem' }}></span>
             <div>
               <h3 className="card-title" style={{ fontSize: '1.2rem', color: '#0369a1', margin: 0 }}>
-                Pelacakan Langsung Armada Kurir (Live GPS Radar)
+                Pelacakan Kurir & Simulasi Perjalanan
               </h3>
               <small style={{ color: '#0284c7' }}>
-                Pantau pergerakan armada antar-jemput kacamata Anda secara akurat
+                Lokasi tersimpan bukan GPS langsung. Simulasi hanya berjalan di tampilan demo.
               </small>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <span style={{ backgroundColor: '#e0f2fe', color: '#0369a1', padding: '0.35rem 0.85rem', borderRadius: '999px', fontSize: '0.85rem', fontWeight: 800 }}>
-              Estimasi Tiba: {displayEta}
+              Estimasi demo: {displayEta}
             </span>
             <button
               type="button"
               onClick={handleMulaiSimulasiKurir}
+              disabled={!simulasiBerjalan && !['diambil', 'diantar'].includes(currentStatus)}
               className="btn btn-sm"
               style={{
                 background: simulasiBerjalan ? '#ef4444' : '#0284c7',
@@ -461,11 +454,18 @@ const DetailLayanan = () => {
                 fontWeight: 700,
                 borderRadius: '6px',
                 padding: '0.35rem 0.75rem',
-                cursor: 'pointer'
+                cursor: simulasiBerjalan || ['diambil', 'diantar'].includes(currentStatus) ? 'pointer' : 'not-allowed',
+                opacity: simulasiBerjalan || ['diambil', 'diantar'].includes(currentStatus) ? 1 : 0.55
               }}
+              title={simulasiBerjalan || ['diambil', 'diantar'].includes(currentStatus) ? 'Jalankan simulasi visual tanpa mengubah status atau GPS' : 'Simulasi tersedia ketika kurir menjemput atau mengantar'}
             >
-              {simulasiBerjalan ? 'Hentikan Simulasi' : 'Simulasikan Perjalanan Kurir'}
+              {simulasiBerjalan ? 'Jeda Simulasi' : simulasiPersen === 100 ? 'Ulangi Simulasi' : simulasiPersen > 0 ? 'Lanjutkan Simulasi' : 'Mulai Simulasi Demo'}
             </button>
+            {simulasiPersen !== null && !simulasiBerjalan && (
+              <button type="button" onClick={handleResetSimulasiKurir} className="btn btn-outline btn-sm">
+                Reset Demo
+              </button>
+            )}
           </div>
         </div>
 
@@ -480,14 +480,13 @@ const DetailLayanan = () => {
                 <h4 style={{ fontWeight: 800, margin: 0, color: 'var(--dark)' }}>{kurirNama}</h4>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '2px 0' }}>{kurirKendaraan}</p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.3rem' }}>
-                  <a
-                    href={`https://wa.me/62${kurirTelepon.replace(/[^0-9]/g, '').replace(/^0/, '')}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 700, textDecoration: 'none', background: '#dcfce7', padding: '2px 8px', borderRadius: '4px' }}
-                  >
-                    WA: {kurirTelepon}
-                  </a>
+                  {kurirTelepon ? (
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                      Kontak tersimpan: {kurirTelepon}
+                    </span>
+                  ) : (
+                    <small style={{ color: 'var(--text-muted)' }}>Kontak kurir demo tidak tersedia.</small>
+                  )}
                 </div>
               </div>
             </div>
@@ -505,7 +504,9 @@ const DetailLayanan = () => {
                  {displayDesc}
               </p>
               <small style={{ color: '#64748b', fontSize: '0.75rem', display: 'block' }}>
-                Koordinat Live GPS: <strong>Lat {currentLat}, Lng {currentLng}</strong> &bull; Status: {displayProgress >= 100 ? 'Tiba di Lokasi' : 'Dalam Perjalanan (35 km/j)'}
+                {simulasiPersen !== null ? 'Koordinat DEMO' : 'Koordinat tersimpan (bukan live GPS)'}:
+                {' '}<strong>Lat {currentLat}, Lng {currentLng}</strong>
+                {' '}&bull; Status: {displayProgress >= 100 ? 'Tiba di Lokasi' : simulasiPersen !== null ? 'Perjalanan simulasi' : 'Posisi terakhir'}
               </small>
             </div>
           </div>
@@ -517,6 +518,7 @@ const DetailLayanan = () => {
                 <button
                   type="button"
                   onClick={() => setTipePeta('osm')}
+                  disabled={simulasiPersen !== null}
                   style={{
                     padding: '0.25rem 0.65rem',
                     fontSize: '0.75rem',
@@ -533,6 +535,7 @@ const DetailLayanan = () => {
                 <button
                   type="button"
                   onClick={() => setTipePeta('svg')}
+                  disabled={simulasiPersen !== null}
                   style={{
                     padding: '0.25rem 0.65rem',
                     fontSize: '0.75rem',
@@ -549,7 +552,7 @@ const DetailLayanan = () => {
               </div>
               <span style={{ fontSize: '0.75rem', background: '#dcfce7', color: '#15803d', padding: '0.2rem 0.6rem', borderRadius: '999px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                 <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#16a34a' }}></span>
-                GPS AKTIF
+                {simulasiPersen !== null ? 'MODE SIMULASI' : 'LOKASI TERSIMPAN'}
               </span>
             </div>
 
@@ -562,7 +565,7 @@ const DetailLayanan = () => {
                 kurirNama={kurirNama}
                 alamatTujuan={layanan?.alamat}
                 height="210px"
-                showGoogleMapsBtn={true}
+                showGoogleMapsBtn={simulasiPersen === null}
               />
             ) : (
               <div>
@@ -596,7 +599,7 @@ const DetailLayanan = () => {
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                     <span>Kurir Terdekat: {kurirNama}</span> &bull; <span> {layanan?.alamat ? layanan.alamat.slice(0, 20) + '...' : 'Tujuan Jemput'}</span>
                   </div>
-                  <a
+                  {simulasiPersen === null && <a
                     href={`https://www.google.com/maps/dir/?api=1&origin=${currentLat},${currentLng}&destination=${destLat},${destLng}&travelmode=driving`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -612,7 +615,7 @@ const DetailLayanan = () => {
                     }}
                   >
                     Google Maps
-                  </a>
+                  </a>}
                 </div>
               </div>
             )}
@@ -623,6 +626,41 @@ const DetailLayanan = () => {
       {/* ==================================================================== */}
       {/* FITUR 2: PEMBAYARAN JELAS & MUDAH DIPAHAMI (QRIS, VA, E-WALLET, COD) */}
       {/* ==================================================================== */}
+      <div className="card" style={{ border: isLunas ? '2px solid #22c55e' : '2px solid #0284c7', backgroundColor: isLunas ? '#f0fdf4' : '#ffffff', marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)' }}>Pembayaran Layanan #{id}</h3>
+            <p style={{ margin: '0.4rem 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              Pembayaran hanya simulasi demo; tidak ada uang riil yang diproses atau diverifikasi.
+            </p>
+            {transactionId && (
+              <small style={{ display: 'block', marginTop: '0.4rem', color: 'var(--text-muted)' }}>
+                Referensi demo: <code>{transactionId}</code>
+              </small>
+            )}
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <strong style={{ display: 'block', fontSize: '1.5rem', color: isLunas ? '#166534' : '#0284c7' }}>
+              Rp {Number(totalBiaya).toLocaleString('id-ID')}
+            </strong>
+            <span className={`badge ${isLunas ? 'badge-selesai' : 'badge-pending'}`}>
+              {isLunas ? 'LUNAS (DEMO)' : 'BELUM LUNAS'}
+            </span>
+          </div>
+        </div>
+        <div style={{ marginTop: '1rem' }}>
+          {isLunas ? (
+            <Link to={`/pembayaran/${id}/konfirmasi`} className="btn btn-outline">
+              Lihat Ringkasan Pembayaran Demo
+            </Link>
+          ) : (
+            <Link to={`/pembayaran/${id}`} className="btn btn-primary">
+              Buka Simulasi Pembayaran
+            </Link>
+          )}
+        </div>
+      </div>
+      {false && (
       <div className="card" style={{ border: isLunas ? '2px solid #22c55e' : '2px solid #0284c7', backgroundColor: isLunas ? '#f0fdf4' : '#ffffff', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', marginBottom: '1.5rem' }}>
         {/* Header Tagihan */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -992,6 +1030,7 @@ const DetailLayanan = () => {
           </div>
         )}
       </div>
+      )}
 
       {/* ==================================================================== */}
       {/* RINCIAN KACAMATA & INFORMASI PENJEMPUTAN                             */}

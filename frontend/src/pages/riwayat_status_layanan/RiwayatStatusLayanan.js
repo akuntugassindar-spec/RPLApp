@@ -70,66 +70,15 @@ const RiwayatStatusLayanan = () => {
 
   const currentStep = getCurrentStepIndex(layanan.status);
 
-  // Buat mock riwayat audit trail berdasarkan status saat ini
-  const auditLogs = [
-    {
-      tahap: 'Pengajuan Dibuat',
-      status: 'pengajuan',
-      waktu: layanan.created_at || 'Hari ini',
-      keterangan: 'Pelanggan mengajukan permintaan servis kacamata melalui website.',
-      oleh: layanan.nama_pelanggan || 'Pelanggan'
-    }
-  ];
+  const auditLogs = layanan.riwayat_status || [];
 
-  if (currentStep >= 1) {
-    auditLogs.push({
-      tahap: 'Jadwal Ditetapkan',
-      status: 'dijadwalkan',
-      waktu: `${layanan.tanggal_jemput || 'Hari ini'} ${layanan.jam_jemput || '10:00'} WIB`,
-      keterangan: 'Admin memverifikasi dan menyetujui jadwal penjemputan kacamata.',
-      oleh: 'Admin Operasional'
-    });
-  }
-
-  if (currentStep >= 2) {
-    auditLogs.push({
-      tahap: 'Kacamata Dijemput',
-      status: 'diambil',
-      waktu: 'Sesuai Jadwal',
-      keterangan: `Kurir ${layanan.kurir_nama || 'Agus Pratama'} menjemput kacamata dari alamat pelanggan.`,
-      oleh: `Kurir (${layanan.kurir_nama || 'Agus'})`
-    });
-  }
-
-  if (currentStep >= 3) {
-    auditLogs.push({
-      tahap: 'Pengerjaan di Laboratorium',
-      status: 'diproses',
-      waktu: 'Dalam Proses',
-      keterangan: `Teknisi mengerjakan ${layanan.detail_perbaikan || 'perbaikan frame dan pemasangan lensa'}.`,
-      oleh: 'Teknisi Lab Optik'
-    });
-  }
-
-  if (currentStep >= 4) {
-    auditLogs.push({
-      tahap: 'Pengantaran Kembali',
-      status: 'diantar',
-      waktu: 'Dalam Perjalanan',
-      keterangan: 'Kacamata telah selesai dan sedang diantar kembali ke alamat Anda.',
-      oleh: `Kurir (${layanan.kurir_nama || 'Agus'})`
-    });
-  }
-
-  if (currentStep >= 5) {
-    auditLogs.push({
-      tahap: 'Layanan Selesai',
-      status: 'selesai',
-      waktu: 'Tuntas',
-      keterangan: 'Kacamata telah diterima dengan baik oleh pelanggan.',
-      oleh: 'Sistem OptikExpress'
-    });
-  }
+  const formatWaktu = (waktu) => {
+    if (!waktu) return '-';
+    const date = new Date(waktu);
+    return Number.isNaN(date.getTime())
+      ? waktu
+      : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  };
 
   return (
     <div style={{ maxWidth: '1060px', margin: '0 auto', paddingBottom: '3rem' }}>
@@ -195,19 +144,25 @@ const RiwayatStatusLayanan = () => {
               </tr>
             </thead>
             <tbody>
-              {auditLogs.map((log, index) => (
-                <tr key={index}>
+              {auditLogs.length === 0 ? (
+                <tr>
+                  <td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                    Belum ada catatan riwayat status.
+                  </td>
+                </tr>
+              ) : auditLogs.map((log) => (
+                <tr key={log.id || `${log.status_baru}-${log.created_at}`}>
                   <td>
-                    <strong>{log.tahap}</strong>
+                    <strong>{log.status_sebelumnya ? `${log.status_sebelumnya} → ` : 'Pengajuan → '}{log.status_baru}</strong>
                   </td>
                   <td>
                     <span className="badge" style={{ backgroundColor: '#e0f2fe', color: '#0369a1', textTransform: 'uppercase', fontWeight: 700 }}>
-                      {log.status}
+                      {log.status_baru}
                     </span>
                   </td>
-                  <td>{log.keterangan}</td>
-                  <td style={{ fontWeight: 600, color: '#475569' }}>{log.oleh}</td>
-                  <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{log.waktu}</td>
+                  <td>{log.catatan || '-'}</td>
+                  <td style={{ fontWeight: 600, color: '#475569' }}>{log.diperbarui_oleh || 'Sistem'}</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{formatWaktu(log.created_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -219,4 +174,3 @@ const RiwayatStatusLayanan = () => {
 };
 
 export default RiwayatStatusLayanan;
-
