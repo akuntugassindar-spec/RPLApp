@@ -195,14 +195,28 @@ const testConnection = async () => {
 };
 
 let initializationPromise;
+let initializationRetryAt = 0;
+let lastInitializationError;
 
 pool.initialize = () => {
-  if (!initializationPromise) {
-    initializationPromise = testConnection().then(
-      () => ({ ready: true }),
-      (error) => ({ ready: false, error })
-    );
+  if (initializationPromise) return initializationPromise;
+  if (Date.now() < initializationRetryAt) {
+    return Promise.resolve({ ready: false, error: lastInitializationError });
   }
+
+  initializationPromise = testConnection().then(
+    () => {
+      lastInitializationError = undefined;
+      initializationRetryAt = 0;
+      return { ready: true };
+    },
+    (error) => {
+      lastInitializationError = error;
+      initializationRetryAt = Date.now() + 5000;
+      initializationPromise = undefined;
+      return { ready: false, error };
+    }
+  );
   return initializationPromise;
 };
 pool.ensureTrackingStatusCapacity = ensureTrackingStatusCapacity;

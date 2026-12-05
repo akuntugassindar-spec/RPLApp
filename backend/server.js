@@ -139,7 +139,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api', async (req, res, next) => {
   try {
-    const initialization = await db.ready;
+    const initialization = await db.initialize();
     if (!initialization.ready) {
       const error = initialization.error;
       console.error('[Database Readiness Error]:', error.code || error.message);

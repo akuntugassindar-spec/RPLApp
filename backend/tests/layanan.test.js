@@ -34,6 +34,49 @@ after(async () => {
 });
 
 describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)', () => {
+  it('mencoba ulang inisialisasi database setelah timeout sementara', async () => {
+    const originalGetConnection = db.getConnection;
+    const originalConsoleError = console.error;
+    const originalNow = Date.now;
+    let now = 1000;
+    let connectionAttempts = 0;
+    Date.now = () => now;
+    console.error = () => {};
+    db.getConnection = async () => {
+      connectionAttempts += 1;
+      if (connectionAttempts === 1) {
+        const error = new Error('Temporary database timeout');
+        error.code = 'ETIMEDOUT';
+        throw error;
+      }
+
+      return {
+        async query() {
+          return [[], []];
+        },
+        release() {}
+      };
+    };
+
+    try {
+      const firstAttempt = await db.initialize();
+      assert.equal(firstAttempt.ready, false);
+      assert.equal(firstAttempt.error.code, 'ETIMEDOUT');
+
+      const cooldownAttempt = await db.initialize();
+      assert.equal(cooldownAttempt.ready, false);
+      assert.equal(connectionAttempts, 1);
+
+      now += 5001;
+      const retryAttempt = await db.initialize();
+      assert.equal(retryAttempt.ready, true);
+      assert.equal(connectionAttempts, 2);
+    } finally {
+      db.getConnection = originalGetConnection;
+      console.error = originalConsoleError;
+      Date.now = originalNow;
+    }
+  });
   it('migrasi tracking_status memperbesar kolom agar dapat menyimpan teks status kurir', async () => {
     let executedQuery = '';
     await db.ensureTrackingStatusCapacity({
