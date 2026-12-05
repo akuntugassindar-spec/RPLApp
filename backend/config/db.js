@@ -34,30 +34,30 @@ if (process.env.DB_SSL === 'true') {
 const pool = mysql.createPool(dbConfig);
 
 const ensureTrackingStatusCapacity = async (connection) => {
-  await connection.query('ALTER TABLE layanan MODIFY COLUMN tracking_status TEXT DEFAULT NULL');
+  await connection.query('ALTER TABLE layanan MODIFY COLUMN tracking_status TEXT');
 };
 
 // Fungsi untuk memastikan kolom-kolom fitur baru telah tersedia pada tabel
 const ensureTableColumns = async (connection) => {
   // BUG-02 Fix: Migrasi kolom foto_kacamata & foto_resep menjadi MEDIUMTEXT untuk Base64
   try {
-    await connection.query("ALTER TABLE layanan MODIFY COLUMN foto_kacamata MEDIUMTEXT DEFAULT NULL");
-    await connection.query("ALTER TABLE layanan MODIFY COLUMN foto_resep MEDIUMTEXT DEFAULT NULL");
+    await connection.query("ALTER TABLE layanan MODIFY COLUMN foto_kacamata MEDIUMTEXT");
+    await connection.query("ALTER TABLE layanan MODIFY COLUMN foto_resep MEDIUMTEXT");
   } catch (err) {}
 
   const columnsToAdd = [
-    { name: 'foto_kacamata', type: 'MEDIUMTEXT DEFAULT NULL' },
-    { name: 'foto_resep', type: 'MEDIUMTEXT DEFAULT NULL' },
+    { name: 'foto_kacamata', type: 'MEDIUMTEXT' },
+    { name: 'foto_resep', type: 'MEDIUMTEXT' },
     { name: 'total_biaya', type: 'INT DEFAULT 0' },
     { name: 'status_pembayaran', type: "ENUM('belum_bayar', 'menunggu_pembayaran', 'lunas') DEFAULT 'belum_bayar'" },
     { name: 'metode_pembayaran', type: 'VARCHAR(50) DEFAULT NULL' },
     { name: 'id_transaksi_pembayaran', type: 'VARCHAR(100) DEFAULT NULL' },
-    { name: 'catatan_admin', type: 'TEXT DEFAULT NULL' },
+    { name: 'catatan_admin', type: 'TEXT' },
     { name: 'kurir_nama', type: 'VARCHAR(100) DEFAULT NULL' },
     { name: 'kurir_telepon', type: 'VARCHAR(20) DEFAULT NULL' },
     { name: 'kurir_lat', type: 'DECIMAL(10,8) DEFAULT NULL' },
     { name: 'kurir_lng', type: 'DECIMAL(11,8) DEFAULT NULL' },
-    { name: 'tracking_status', type: 'TEXT DEFAULT NULL' },
+    { name: 'tracking_status', type: 'TEXT' },
   ];
 
   for (const col of columnsToAdd) {
@@ -101,7 +101,7 @@ const ensureTableColumns = async (connection) => {
         status_pembayaran ENUM('menunggu_pembayaran', 'lunas', 'kedaluwarsa', 'batal') DEFAULT 'menunggu_pembayaran',
         qr_code_url VARCHAR(255) DEFAULT NULL,
         va_number VARCHAR(50) DEFAULT NULL,
-        gateway_redirect_url TEXT DEFAULT NULL,
+        gateway_redirect_url TEXT,
         waktu_pembayaran TIMESTAMP NULL DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT fk_pembayaran_layanan FOREIGN KEY (layanan_id) REFERENCES layanan(id) ON DELETE CASCADE
@@ -139,7 +139,7 @@ const ensureTableColumns = async (connection) => {
   `);
 
   try {
-    await connection.query('ALTER TABLE pembayaran ADD COLUMN gateway_redirect_url TEXT DEFAULT NULL');
+    await connection.query('ALTER TABLE pembayaran ADD COLUMN gateway_redirect_url TEXT');
   } catch (err) {
     if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') throw err;
   }

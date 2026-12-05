@@ -41,7 +41,7 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
         executedQuery = sql;
       }
     });
-    assert.match(executedQuery, /MODIFY COLUMN tracking_status TEXT/i);
+    assert.equal(executedQuery, 'ALTER TABLE layanan MODIFY COLUMN tracking_status TEXT');
   });
   it('Harus memiliki seluruh jenis layanan yang didukung sistem (termasuk perbaikan_dan_lensa)', () => {
     assert.ok(Array.isArray(VALID_JENIS_LAYANAN));
