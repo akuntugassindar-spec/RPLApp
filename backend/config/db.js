@@ -33,6 +33,10 @@ if (process.env.DB_SSL === 'true') {
 
 const pool = mysql.createPool(dbConfig);
 
+const ensureTrackingStatusCapacity = async (connection) => {
+  await connection.query('ALTER TABLE layanan MODIFY COLUMN tracking_status TEXT DEFAULT NULL');
+};
+
 // Fungsi untuk memastikan kolom-kolom fitur baru telah tersedia pada tabel
 const ensureTableColumns = async (connection) => {
   // BUG-02 Fix: Migrasi kolom foto_kacamata & foto_resep menjadi MEDIUMTEXT untuk Base64
@@ -53,7 +57,7 @@ const ensureTableColumns = async (connection) => {
     { name: 'kurir_telepon', type: 'VARCHAR(20) DEFAULT NULL' },
     { name: 'kurir_lat', type: 'DECIMAL(10,8) DEFAULT NULL' },
     { name: 'kurir_lng', type: 'DECIMAL(11,8) DEFAULT NULL' },
-    { name: 'tracking_status', type: 'VARCHAR(100) DEFAULT NULL' },
+    { name: 'tracking_status', type: 'TEXT DEFAULT NULL' },
   ];
 
   for (const col of columnsToAdd) {
@@ -62,6 +66,13 @@ const ensureTableColumns = async (connection) => {
     } catch (err) {
       if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') throw err;
     }
+  }
+
+  try {
+    await ensureTrackingStatusCapacity(connection);
+  } catch (error) {
+    console.error('[Database Migration Error] Gagal memperbesar kolom tracking_status:', error.message);
+    throw error;
   }
 
   // Pastikan tabel pendukung (kurir, pembayaran, riwayat_status_layanan) telah tersedia
@@ -194,5 +205,6 @@ pool.initialize = () => {
   }
   return initializationPromise;
 };
+pool.ensureTrackingStatusCapacity = ensureTrackingStatusCapacity;
 
 module.exports = pool;

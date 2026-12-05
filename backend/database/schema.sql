@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS layanan (
     kurir_telepon VARCHAR(20) DEFAULT NULL,
     kurir_lat DECIMAL(10,8) DEFAULT NULL,
     kurir_lng DECIMAL(11,8) DEFAULT NULL,
-    tracking_status VARCHAR(100) DEFAULT NULL,
+    tracking_status TEXT DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_layanan_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

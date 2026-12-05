@@ -34,6 +34,15 @@ after(async () => {
 });
 
 describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)', () => {
+  it('migrasi tracking_status memperbesar kolom agar dapat menyimpan teks status kurir', async () => {
+    let executedQuery = '';
+    await db.ensureTrackingStatusCapacity({
+      async query(sql) {
+        executedQuery = sql;
+      }
+    });
+    assert.match(executedQuery, /MODIFY COLUMN tracking_status TEXT/i);
+  });
   it('Harus memiliki seluruh jenis layanan yang didukung sistem (termasuk perbaikan_dan_lensa)', () => {
     assert.ok(Array.isArray(VALID_JENIS_LAYANAN));
     assert.strictEqual(VALID_JENIS_LAYANAN.includes('perbaikan'), true);
@@ -126,8 +135,8 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
 
     db.getConnection = async () => ({
       async beginTransaction() {},
-      async query(sql) {
-        queries.push(sql);
+      async query(sql, params) {
+        queries.push({ sql, params });
         if (sql.includes('SELECT COUNT(*)')) return [[{ count: 0 }]];
         if (sql.includes('INSERT INTO layanan')) return [{ insertId: 321 }];
         if (sql.includes('INSERT INTO detail_layanan')) return [{ insertId: 654 }];
@@ -175,7 +184,9 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
       assert.strictEqual(jsonResponse.success, true);
       assert.strictEqual(jsonResponse.data.id, 321);
       assert.strictEqual(jsonResponse.data.detail_layanan.id, 654);
-      assert.ok(queries.some((sql) => sql.includes('INSERT INTO riwayat_status_layanan')));
+      assert.ok(queries.some(({ sql }) => sql.includes('INSERT INTO riwayat_status_layanan')));
+      const serviceInsert = queries.find(({ sql }) => sql.includes('INSERT INTO layanan'));
+      assert.ok(serviceInsert.params.at(-1).length > 100, 'tracking_status test value should exceed the old VARCHAR(100) limit');
       assert.strictEqual(commitCount, 1);
       assert.strictEqual(releaseCount, 1);
     } finally {
