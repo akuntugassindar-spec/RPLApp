@@ -145,7 +145,10 @@ app.use('/api', async (req, res, next) => {
       console.error('[Database Readiness Error]:', error.code || error.message);
       return res.status(503).json({
         success: false,
-        message: 'Layanan sementara tidak tersedia karena database belum siap.'
+        message: 'Layanan sementara tidak tersedia karena database belum siap.',
+        errorCode: typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+          ? error.code
+          : 'DATABASE_INITIALIZATION_FAILED'
       });
     }
     next();
@@ -153,7 +156,10 @@ app.use('/api', async (req, res, next) => {
     console.error('[Database Readiness Error]:', error.code || error.message);
     res.status(503).json({
       success: false,
-      message: 'Layanan sementara tidak tersedia karena database belum siap.'
+      message: 'Layanan sementara tidak tersedia karena database belum siap.',
+      errorCode: typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+        ? error.code
+        : 'DATABASE_INITIALIZATION_FAILED'
     });
   }
 });
