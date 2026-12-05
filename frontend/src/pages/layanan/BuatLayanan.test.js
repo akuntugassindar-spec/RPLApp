@@ -31,11 +31,14 @@ describe('BuatLayanan', () => {
     container.remove();
   });
 
-  it('menampilkan pesan backend saat pengajuan gagal dan mengaktifkan tombol kembali', async () => {
+  it('menampilkan pesan dan detail server saat pengajuan gagal serta mengaktifkan tombol kembali', async () => {
     api.post.mockRejectedValue({
       response: {
         status: 500,
-        data: { message: 'Terjadi kesalahan saat membuat pengajuan layanan.' },
+        data: {
+          message: 'Terjadi kesalahan saat membuat pengajuan layanan.',
+          error: "Table 'db_kacamata.riwayat_status_layanan' doesn't exist",
+        },
       },
     });
 
@@ -61,6 +64,8 @@ describe('BuatLayanan', () => {
       jenis_layanan: 'perbaikan',
     }));
     expect(container.textContent).toContain('Terjadi kesalahan saat membuat pengajuan layanan.');
+    expect(container.textContent).toContain('Detail teknis untuk membantu perbaikan');
+    expect(container.querySelector('details code').textContent).toContain('riwayat_status_layanan');
     expect(container.querySelector('button[type="submit"]').disabled).toBe(false);
   });
 });

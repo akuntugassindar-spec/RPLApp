@@ -1297,15 +1297,14 @@ const createLayanan = async (req, res) => {
       });
 
     } catch (dbError) {
-
-      await connection.rollback();
-
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('[Error rollback createLayanan]:', rollbackError);
+      }
       throw dbError;
-
     } finally {
-
       connection.release();
-
     }
 
   } catch (error) {
@@ -1419,7 +1418,11 @@ const updateStatusLayanan = async (req, res) => {
 
       await connection.commit();
     } catch (dbError) {
-      await connection.rollback();
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('[Error rollback updateStatusLayanan]:', rollbackError);
+      }
       throw dbError;
     } finally {
       connection.release();

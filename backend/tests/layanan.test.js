@@ -183,6 +183,64 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
       global.fetch = originalFetch;
     }
   });
+  it('createLayanan mempertahankan error database asli jika rollback juga gagal', async () => {
+    const originalGetConnection = db.getConnection;
+    const originalFetch = global.fetch;
+    const originalConsoleError = console.error;
+    let statusCode = null;
+    let jsonResponse = null;
+    let releaseCount = 0;
+
+    db.getConnection = async () => ({
+      async beginTransaction() {},
+      async query() {
+        throw new Error('Unknown column in database');
+      },
+      async rollback() {
+        throw new Error('Rollback connection lost');
+      },
+      release() {
+        releaseCount += 1;
+      }
+    });
+    global.fetch = async () => {
+      throw new Error('Network disabled for test');
+    };
+    console.error = () => {};
+
+    try {
+      const req = {
+        user: { id: 1, nama: 'Pelanggan' },
+        body: {
+          jenis_layanan: 'perbaikan',
+          keluhan: 'Frame patah',
+          alamat: 'Menteng, Jakarta Pusat',
+          tanggal_jemput: '2026-12-06',
+          jam_jemput: '10:00'
+        }
+      };
+      const res = {
+        status(code) {
+          statusCode = code;
+          return this;
+        },
+        json(data) {
+          jsonResponse = data;
+          return this;
+        }
+      };
+
+      await createLayanan(req, res);
+
+      assert.strictEqual(statusCode, 500);
+      assert.strictEqual(jsonResponse.error, 'Unknown column in database');
+      assert.strictEqual(releaseCount, 1);
+    } finally {
+      db.getConnection = originalGetConnection;
+      global.fetch = originalFetch;
+      console.error = originalConsoleError;
+    }
+  });
   it('updateStatusLayanan harus menolak jika status kosong (HTTP 400)', async () => {
     let statusCode = null, jsonResponse = null;
     const req = { params: { id: 10 }, body: {} };

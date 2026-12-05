@@ -38,6 +38,7 @@ const BuatLayanan = () => {
   const [previewResep, setPreviewResep] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [technicalError, setTechnicalError] = useState('');
   const [alternativeSlots, setAlternativeSlots] = useState([]);
   const [success, setSuccess] = useState('');
 
@@ -48,6 +49,7 @@ const BuatLayanan = () => {
       [name]: value,
     }));
     if (error) setError('');
+    if (technicalError) setTechnicalError('');
   };
 
   const handleFileChange = (e, field) => {
@@ -93,6 +95,7 @@ const BuatLayanan = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setTechnicalError('');
     setSuccess('');
 
     try {
@@ -115,6 +118,9 @@ const BuatLayanan = () => {
       } else {
         const msg = err.response?.data?.message || err.response?.data?.error || (err.message === 'Network Error' ? 'Koneksi ke backend gagal. Pastikan server backend berjalan di port 5000.' : err.message || 'Terjadi kesalahan saat menyimpan data.');
         setError(msg);
+        if (err.response?.status >= 500 && err.response?.data?.error) {
+          setTechnicalError(err.response.data.error);
+        }
         setAlternativeSlots([]);
       }
     } finally {
@@ -137,6 +143,12 @@ const BuatLayanan = () => {
         {error && (
           <div className="alert alert-danger" style={{ marginBottom: '1.25rem' }}>
             <div style={{ fontWeight: 600, marginBottom: alternativeSlots.length ? '0.5rem' : 0 }}>{error}</div>
+            {technicalError && (
+              <details style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Detail teknis untuk membantu perbaikan</summary>
+                <code style={{ display: 'block', marginTop: '0.5rem', overflowWrap: 'anywhere' }}>{technicalError}</code>
+              </details>
+            )}
             {alternativeSlots.length > 0 && (
               <div style={{ marginTop: '0.5rem', background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #fecaca' }}>
                 <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#991b1b', fontWeight: 600 }}>
