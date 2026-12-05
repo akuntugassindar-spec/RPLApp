@@ -840,7 +840,7 @@ const DetailLayanan = () => {
                     {/* Informasi Deteksi GoPay & Opsi Custom QRIS */}
                     <div style={{ background: '#e0f2fe', padding: '0.75rem', borderRadius: '8px', marginBottom: '0.75rem', borderLeft: '4px solid #0284c7', fontSize: '0.8rem', color: '#0369a1' }}>
                       <p style={{ margin: '0 0 0.35rem 0' }}>
-                        <strong>Info Scan GoPay di HP:</strong> Jika ingin mencoba transfer dengan <em>saldo uang nyata</em> di GoPay asli, pasang gambar QRIS toko Anda sendiri di bawah ini, atau gunakan tombol simulasi instan.
+                        <strong>Info Scan GoPay di HP:</strong> Untuk pembayaran sungguhan, gunakan QRIS resmi milik toko. Tombol demo di halaman ini tidak memproses uang.
                       </p>
                       <button
                         type="button"
@@ -892,7 +892,7 @@ const DetailLayanan = () => {
                       className="btn btn-primary"
                       style={{ width: '100%', padding: '0.75rem', fontSize: '0.95rem', background: 'linear-gradient(135deg, #16a34a, #15803d)', borderColor: '#16a34a', fontWeight: 700 }}
                     >
-                      {processingPay ? 'Memverifikasi...' : 'Simulasi: Saya Sudah Bayar via QRIS (Tandai Lunas)'}
+                      {processingPay ? 'Memverifikasi...' : 'Demo: Tandai Tagihan QRIS LUNAS'}
                     </button>
                   </div>
                 </div>
@@ -961,7 +961,7 @@ const DetailLayanan = () => {
                 <span style={{ fontSize: '2.5rem' }}></span>
                 <h4 style={{ fontWeight: 800, margin: '0.5rem 0' }}>Pembayaran via GoPay / ShopeePay</h4>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', maxWidth: '420px', margin: '0 auto 1rem auto' }}>
-                  Buka aplikasi e-wallet Anda atau lakukan simulasi pembayaran instan di bawah ini.
+                  Buka aplikasi e-wallet Anda atau lanjutkan alur pembayaran demo di bawah ini.
                 </p>
                 <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                   <button

@@ -63,7 +63,7 @@ const PembayaranPage = () => {
         }
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat atau menyiapkan simulasi tagihan.');
+      setError(err.response?.data?.message || 'Gagal memuat atau menyiapkan tagihan demo.');
     } finally {
       setLoading(false);
     }
@@ -94,7 +94,7 @@ const PembayaranPage = () => {
         }));
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menyiapkan simulasi pembayaran.');
+      setError(err.response?.data?.message || 'Gagal menyiapkan pembayaran demo.');
     } finally {
       setProcessing(false);
     }
@@ -106,7 +106,7 @@ const PembayaranPage = () => {
     setSuccess('');
     try {
       await api.post(`/layanan/${id}/pembayaran/konfirmasi`);
-      setSuccess('Simulasi pembayaran berhasil. Tagihan demo ditandai LUNAS; tidak ada transaksi uang riil.');
+      setSuccess('Pembayaran demo berhasil dicatat LUNAS; tidak ada transaksi uang riil.');
       setLayanan((prev) => ({ ...prev, status_pembayaran: 'lunas' }));
       setTimeout(() => {
         navigate(`/pembayaran/${id}/konfirmasi`);
@@ -177,7 +177,7 @@ const PembayaranPage = () => {
               ? 'Mode Midtrans Sandbox: checkout uji, tidak menerima uang sungguhan.'
               : paymentMode === 'midtrans-production'
                 ? 'Pembayaran produksi Midtrans aktif. Pastikan nominal dan pesanan benar sebelum melanjutkan.'
-                : 'Mode demo lokal: simulasi metode pembayaran; tidak terhubung ke payment gateway.'}
+                : 'Mode demo lokal: metode pembayaran tidak terhubung ke payment gateway.'}
           </p>
         </div>
         <span
@@ -199,7 +199,7 @@ const PembayaranPage = () => {
           ? 'Sandbox untuk pengujian teknis. Gunakan hanya kredensial dan metode pembayaran uji dari dashboard Midtrans; tidak ada uang sungguhan yang diproses.'
           : paymentMode === 'midtrans-production'
             ? 'Transaksi ini akan memproses pembayaran sungguhan melalui Midtrans.'
-            : 'Mode simulasi: data transaksi disimpan untuk demo, tetapi kode QR/nomor VA hanya contoh dan tidak dapat digunakan untuk membayar. Konfirmasi lunas tidak memverifikasi uang riil.'}
+            : 'Mode demo: data transaksi hanya contoh. Kode QR dan nomor VA tidak dapat digunakan untuk membayar; konfirmasi lunas tidak memverifikasi uang riil.'}
       </div>
 
       {error && <div className="alert alert-danger">{error}</div>}
@@ -246,7 +246,7 @@ const PembayaranPage = () => {
               ? 'Pembayaran Midtrans Terkonfirmasi'
               : paymentMode === 'midtrans-sandbox'
                 ? 'Pembayaran Sandbox Terkonfirmasi'
-                : 'Simulasi Pembayaran Tercatat LUNAS'}
+                : 'Pembayaran Demo Tercatat LUNAS'}
           </h2>
           <p style={{ color: '#15803d', maxWidth: '500px', margin: '0 auto 1.5rem auto' }}>
             {paymentMode === 'midtrans-sandbox'
@@ -283,11 +283,11 @@ const PembayaranPage = () => {
           {/* Tab Metode Pembayaran */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem', marginBottom: '1.5rem' }}>
             {[
-              { id: 'qris', label: 'Simulasi QRIS', desc: 'Bukan pembayaran QR' },
-              { id: 'va', label: 'Simulasi VA', desc: 'Nomor contoh, bukan rekening bank' },
-              { id: 'gopay', label: 'Simulasi GoPay', desc: 'Tanpa membuka aplikasi' },
-              { id: 'shopeepay', label: 'Simulasi ShopeePay', desc: 'Tanpa membuka aplikasi' },
-              { id: 'cod', label: 'Simulasi COD', desc: 'Tidak ada uang tunai' }
+              { id: 'qris', label: 'Demo QRIS', desc: 'Bukan pembayaran QR' },
+              { id: 'va', label: 'Demo VA', desc: 'Nomor contoh, bukan rekening bank' },
+              { id: 'gopay', label: 'Demo GoPay', desc: 'Tanpa membuka aplikasi' },
+              { id: 'shopeepay', label: 'Demo ShopeePay', desc: 'Tanpa membuka aplikasi' },
+              { id: 'cod', label: 'Demo COD', desc: 'Tidak ada uang tunai' }
             ].map((m) => (
               <button
                 key={m.id}
@@ -318,21 +318,21 @@ const PembayaranPage = () => {
               <div>
                 <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
                   <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#dc2626', background: '#fee2e2', padding: '3px 10px', borderRadius: '4px', letterSpacing: '1px' }}>
-                    SIMULASI QRIS - BUKAN QRIS PEMBAYARAN
+                    DEMO QRIS - BUKAN QRIS PEMBAYARAN
                   </span>
                   <h4 style={{ fontWeight: 800, color: 'var(--dark)', marginTop: '0.5rem', marginBottom: '0.35rem' }}>
-                    Referensi simulasi QR
+                    Kode QR Demo
                   </h4>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', maxWidth: '580px', margin: '0 auto' }}>
-                    Referensi ini hanya untuk mencoba alur demo dan tidak dapat dipindai oleh aplikasi perbankan atau e-wallet.
+                    Gambar ini hanya untuk alur demo dan tidak dapat dipindai sebagai pembayaran oleh aplikasi bank atau e-wallet.
                   </p>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
                   <div style={{ width: '100%', maxWidth: '620px', padding: '1rem', background: '#fff', borderRadius: '12px', border: '1px dashed #f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '1.25rem' }}>
                     <img
-                      src="/images/qris-simulasi.svg"
-                      alt="Ilustrasi QRIS simulasi, bukan kode pembayaran dan tidak dapat dipindai"
+                      src="/images/qris-demo.svg"
+                      alt="Ilustrasi Demo QRIS, bukan kode pembayaran dan tidak dapat dipindai"
                       width="180"
                       height="210"
                       style={{ width: '180px', height: '210px', objectFit: 'contain' }}
@@ -342,17 +342,17 @@ const PembayaranPage = () => {
                         {paymentDetail?.demo_reference || 'Menyiapkan referensi demo...'}
                       </div>
                       <div style={{ marginTop: '0.5rem', color: '#475569' }}>
-                        Nominal skenario: <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>
+                        Nominal demo: <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>
                       </div>
                       <small style={{ display: 'block', marginTop: '0.5rem', color: '#92400e' }}>
-                        Gambar ini hanya ilustrasi. Tidak ada QR pembayaran atau NMID merchant.
+                        Ini gambar demo, bukan QR pembayaran dan tidak memiliki NMID merchant.
                       </small>
                     </div>
                   </div>
                 </div>
 
                 <div className="alert alert-info" style={{ marginBottom: 0 }}>
-                  Untuk menguji alur, pilih <strong>Simulasi: Konfirmasi Tagihan LUNAS</strong>. Tidak perlu membuka aplikasi pembayaran.
+                  Untuk menguji alur, pilih <strong>Demo: Konfirmasi Tagihan LUNAS</strong>. Tidak perlu membuka aplikasi pembayaran.
                 </div>
               </div>
             )}
@@ -450,7 +450,7 @@ const PembayaranPage = () => {
               disabled={processing || !transactionId}
               style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontWeight: 800, padding: '0.65rem 1.25rem' }}
             >
-              {processing ? 'Memproses Simulasi...' : 'Simulasi: Catat Pembayaran LUNAS'}
+              {processing ? 'Memproses...' : 'Demo: Catat Pembayaran LUNAS'}
             </button>
           </div>
         </div>
