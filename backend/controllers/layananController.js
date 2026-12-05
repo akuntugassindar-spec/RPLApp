@@ -1211,7 +1211,6 @@ const createLayanan = async (req, res) => {
       const MAX_KURIR_PER_SLOT = 2; // Batas kapasitas armada kurir per slot waktu
       if (existingBookings && existingBookings[0] && existingBookings[0].count >= MAX_KURIR_PER_SLOT) {
         await connection.rollback();
-        connection.release();
         const ALL_HOURS = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00'];
         const alternativeSlots = ALL_HOURS.filter((h) => h !== jam_jemput);
         return res.status(409).json({

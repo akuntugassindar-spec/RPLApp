@@ -61,6 +61,60 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
     assert.strictEqual(statusCode, 400);
     assert.match(jsonResponse.message, /Jenis layanan tidak valid/i);
   });
+  it('createLayanan harus mengembalikan konflik slot penuh dan melepas koneksi satu kali', async () => {
+    const originalGetConnection = db.getConnection;
+    const originalFetch = global.fetch;
+    let statusCode = null;
+    let jsonResponse = null;
+    let releaseCount = 0;
+
+    db.getConnection = async () => ({
+      async beginTransaction() {},
+      async query() {
+        return [[{ count: 2 }]];
+      },
+      async rollback() {},
+      release() {
+        releaseCount += 1;
+      }
+    });
+    global.fetch = async () => {
+      throw new Error('Network disabled for test');
+    };
+
+    try {
+      const req = {
+        user: { id: 1, nama: 'Pelanggan' },
+        body: {
+          jenis_layanan: 'perbaikan',
+          keluhan: 'Frame patah',
+          alamat: 'Menteng, Jakarta Pusat',
+          tanggal_jemput: '2026-12-06',
+          jam_jemput: '10:00'
+        }
+      };
+      const res = {
+        status(code) {
+          statusCode = code;
+          return this;
+        },
+        json(data) {
+          jsonResponse = data;
+          return this;
+        }
+      };
+
+      await createLayanan(req, res);
+
+      assert.strictEqual(statusCode, 409);
+      assert.strictEqual(jsonResponse.conflict, true);
+      assert.ok(jsonResponse.alternativeSlots.length > 0);
+      assert.strictEqual(releaseCount, 1);
+    } finally {
+      db.getConnection = originalGetConnection;
+      global.fetch = originalFetch;
+    }
+  });
   it('updateStatusLayanan harus menolak jika status kosong (HTTP 400)', async () => {
     let statusCode = null, jsonResponse = null;
     const req = { params: { id: 10 }, body: {} };
