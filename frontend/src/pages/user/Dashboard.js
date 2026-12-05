@@ -182,7 +182,7 @@ const Dashboard = () => {
             <table className="table">
               <thead>
                 <tr>
-                  <th>No / ID</th>
+                  <th>No. Pesanan</th>
                   <th>Jenis Layanan</th>
                   <th>Kacamata / Keluhan</th>
                   <th>Jadwal Jemput</th>
@@ -197,7 +197,7 @@ const Dashboard = () => {
                   const total = item.total_biaya && item.total_biaya > 0 ? item.total_biaya : 150000;
                   return (
                     <tr key={item.id || item._id || idx}>
-                      <td style={{ fontWeight: 600 }}>#{item.id || item._id || idx + 1}</td>
+                      <td style={{ fontWeight: 600 }}>#{item.nomor_pesanan || item.id || item._id || idx + 1}</td>
                       <td>
                         <strong style={{ textTransform: 'capitalize' }}>
                           {item.jenis_layanan ? item.jenis_layanan.replace('_', ' ') : 'Perbaikan'}

@@ -271,7 +271,7 @@ const PelacakKurirPelanggan = () => {
                   gap: '0.4rem'
                 }}
               >
-                <span>Pesanan #{it.id}</span>
+                <span>Pesanan #{it.nomor_pesanan || it.id}</span>
                 <span style={{ fontSize: '0.72rem', textTransform: 'capitalize', color: '#64748b' }}>
                   ({it.jenis_layanan ? it.jenis_layanan.replace('_', ' ') : '-'})
                 </span>
@@ -295,7 +295,7 @@ const PelacakKurirPelanggan = () => {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.25rem' }}>
                 <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                  Pesanan #{layanan.id} &bull; {layanan.jenis_layanan ? layanan.jenis_layanan.replace('_', ' ').toUpperCase() : 'LAYANAN KACAMATA'}
+                  Pesanan #{layanan.nomor_pesanan || layanan.id} &bull; {layanan.jenis_layanan ? layanan.jenis_layanan.replace('_', ' ').toUpperCase() : 'LAYANAN KACAMATA'}
                 </span>
                 {getStatusBadge(layanan.status)}
               </div>

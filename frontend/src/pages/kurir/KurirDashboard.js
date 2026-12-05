@@ -55,6 +55,7 @@ const KurirDashboard = () => {
 
   // Handler update status cepat oleh kurir
   const handleUpdateStatus = async (itemId, statusBaru, deskripsiStatus) => {
+    const nomorPesanan = layananList.find((item) => String(item.id) === String(itemId))?.nomor_pesanan || itemId;
     setUpdatingId(itemId);
     setError('');
     setSuccess('');
@@ -67,8 +68,8 @@ const KurirDashboard = () => {
       const simulatedChannels = (response.data?.notifications || []).map((item) => item.channel).join(' dan ');
       setSuccess(
         simulatedChannels
-          ? `Status pesanan #${itemId} menjadi ${statusBaru.toUpperCase()}. Pratinjau notifikasi ${simulatedChannels} dibuat (demo; tidak dikirim).`
-          : `Status pesanan #${itemId} berhasil diubah menjadi: ${statusBaru.toUpperCase()}!`
+          ? `Status pesanan #${nomorPesanan} menjadi ${statusBaru.toUpperCase()}. Pratinjau notifikasi ${simulatedChannels} dibuat (demo; tidak dikirim).`
+          : `Status pesanan #${nomorPesanan} berhasil diubah menjadi: ${statusBaru.toUpperCase()}!`
       );
       await fetchTugasKurir();
     } catch (err) {
@@ -81,6 +82,7 @@ const KurirDashboard = () => {
 
   // Broadcast GPS kurir ke pesanan aktif
   const handleBroadcastGPS = async (itemId) => {
+    const nomorPesanan = layananList.find((item) => String(item.id) === String(itemId))?.nomor_pesanan || itemId;
     if (!navigator.geolocation) {
       alert('Browser Anda tidak mendukung Geolocation.');
       return;
@@ -95,7 +97,7 @@ const KurirDashboard = () => {
             kurir_lng: longitude,
             tracking_status: `Posisi GPS Kurir terkini: (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`
           });
-          setSuccess(`Koordinat GPS Kurir untuk pesanan #${itemId} berhasil disiarkan!`);
+          setSuccess(`Koordinat GPS Kurir untuk pesanan #${nomorPesanan} berhasil disiarkan!`);
           fetchTugasKurir();
         } catch (err) {
           setError('Gagal mengirim koordinat GPS: ' + (err.response?.data?.message || err.message));
@@ -110,7 +112,7 @@ const KurirDashboard = () => {
           kurir_lng: 106.8456,
           tracking_status: 'Kurir aktif di area Jakarta Pusat (Jl. Sudirman) & Tangerang'
         }).then(() => {
-          setSuccess(`Simulasi GPS aktif untuk pesanan #${itemId}.`);
+          setSuccess(`Simulasi GPS aktif untuk pesanan #${nomorPesanan}.`);
           fetchTugasKurir();
         }).finally(() => setUpdatingId(null));
       }
@@ -138,11 +140,12 @@ const KurirDashboard = () => {
 
   // Konfirmasi pembayaran tunai / COD diterima oleh kurir
   const handleTerimaPembayaran = async (itemId) => {
-    if (!window.confirm(`Konfirmasi pembayaran untuk pesanan #${itemId} telah diterima LUNAS?`)) return;
+    const nomorPesanan = layananList.find((item) => String(item.id) === String(itemId))?.nomor_pesanan || itemId;
+    if (!window.confirm(`Konfirmasi pembayaran untuk pesanan #${nomorPesanan} telah diterima LUNAS?`)) return;
     setModalLoading(true);
     try {
       await api.post(`/layanan/${itemId}/pembayaran/konfirmasi`);
-      setSuccess(`Pembayaran pesanan #${itemId} berhasil dikonfirmasi LUNAS!`);
+      setSuccess(`Pembayaran pesanan #${nomorPesanan} berhasil dikonfirmasi LUNAS!`);
       setKasirModalItem(null);
       fetchTugasKurir();
     } catch (err) {
@@ -326,7 +329,7 @@ const KurirDashboard = () => {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                       <span style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)' }}>
-                        Pesanan #{item.id}
+                        Pesanan #{item.nomor_pesanan || item.id}
                       </span>
                       {renderBadgeStatus(item.status)}
                       <span
@@ -378,7 +381,7 @@ const KurirDashboard = () => {
                       <strong style={{ fontSize: '0.92rem' }}>Telp: {item.no_telepon_pelanggan || '-'}</strong>
                       {item.no_telepon_pelanggan && (
                         <a
-                          href={`https://wa.me/${waNumber}?text=Halo%20${encodeURIComponent(item.nama_pelanggan || '')},%20saya%20Agus%20kurir%20OptikExpress%20ingin%20mengonfirmasi%20pengantaran%20kacamata%20pesanan%20%23${item.id}.`}
+                          href={`https://wa.me/${waNumber}?text=Halo%20${encodeURIComponent(item.nama_pelanggan || '')},%20saya%20Agus%20kurir%20OptikExpress%20ingin%20mengonfirmasi%20pengantaran%20kacamata%20pesanan%20%23${item.nomor_pesanan || item.id}.`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="btn btn-sm"
@@ -568,7 +571,7 @@ const KurirDashboard = () => {
             </div>
 
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
-              Terima pelunasan servis untuk <strong>Pesanan #{kasirModalItem.id}</strong> atas nama{' '}
+              Terima pelunasan servis untuk <strong>Pesanan #{kasirModalItem.nomor_pesanan || kasirModalItem.id}</strong> atas nama{' '}
               <strong>{kasirModalItem.nama_pelanggan || 'Pelanggan'}</strong>.
             </p>
 

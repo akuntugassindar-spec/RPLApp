@@ -54,7 +54,7 @@ const RiwayatStatusLayanan = () => {
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>
-        Memuat linimasa riwayat status #{id}...
+        Memuat linimasa riwayat status...
       </div>
     );
   }
@@ -87,7 +87,7 @@ const RiwayatStatusLayanan = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
             <Link to={`/layanan/${id}`} className="btn btn-outline btn-sm">Kembali ke Pesanan</Link>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--dark)' }}>
-              Riwayat Status Layanan #{id}
+              Riwayat Status Layanan #{layanan.nomor_pesanan || id}
             </h1>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>

@@ -163,10 +163,11 @@ const AdminDetailLayanan = () => {
   };
 
   const handleHapusPesanan = async () => {
-    if (window.confirm(`Apakah Anda yakin ingin menghapus pesanan #${id}? Data akan dihapus secara permanen.`)) {
+    const nomorPesanan = layanan?.nomor_pesanan || id;
+    if (window.confirm(`Apakah Anda yakin ingin menghapus pesanan #${nomorPesanan}? Data akan dihapus secara permanen.`)) {
       try {
         await api.delete(`/layanan/${id}`);
-        alert(`Pesanan #${id} berhasil dihapus.`);
+        alert(`Pesanan #${nomorPesanan} berhasil dihapus.`);
         navigate('/admin/layanan');
       } catch (err) {
         console.error('Gagal menghapus pesanan:', err);
@@ -208,7 +209,7 @@ const AdminDetailLayanan = () => {
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
-        <p>Memuat data pesanan admin #{id}...</p>
+        <p>Memuat data pesanan admin...</p>
       </div>
     );
   }
@@ -267,7 +268,7 @@ const AdminDetailLayanan = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <Link to="/admin/layanan" className="btn btn-outline btn-sm">Kembali ke Daftar</Link>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--dark)' }}>
-            Kelola Pesanan #{layanan?.id || id}
+            Kelola Pesanan #{layanan?.nomor_pesanan || id}
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>

@@ -33,11 +33,11 @@ const DaftarLayanan = () => {
     }
   };
 
-  const handleDelete = async (itemId) => {
-    if (window.confirm(`Batalkan pengajuan layanan #${itemId}?`)) {
+  const handleDelete = async (itemId, nomorPesanan = itemId) => {
+    if (window.confirm(`Batalkan pengajuan layanan #${nomorPesanan}?`)) {
       try {
         await api.delete(`/layanan/${itemId}`);
-        alert(`Pengajuan #${itemId} berhasil dibatalkan.`);
+        alert(`Pengajuan #${nomorPesanan} berhasil dibatalkan.`);
         setLayananList((prev) => prev.filter((item) => item.id !== itemId));
       } catch (err) {
         alert('Gagal membatalkan: ' + (err.response?.data?.message || err.message));
@@ -162,7 +162,7 @@ const DaftarLayanan = () => {
             <table className="table" style={{ width: '100%', marginBottom: 0 }}>
               <thead>
                 <tr>
-                  <th style={{ width: '70px' }}>ID</th>
+                  <th style={{ width: '100px' }}>No. Pesanan</th>
                   <th>Pelanggan</th>
                   <th>Layanan & Model</th>
                   <th>Jadwal Jemput</th>
@@ -175,7 +175,7 @@ const DaftarLayanan = () => {
                 {filteredLayanan.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <strong>#{item.id}</strong>
+                      <strong>#{item.nomor_pesanan || item.id}</strong>
                     </td>
                     <td>
                       <div style={{ fontWeight: 700, color: 'var(--dark)' }}>
@@ -217,7 +217,7 @@ const DaftarLayanan = () => {
                         {item.status === 'pengajuan' && (
                           <button
                             type="button"
-                            onClick={() => handleDelete(item.id)}
+                            onClick={() => handleDelete(item.id, item.nomor_pesanan || item.id)}
                             className="btn btn-sm"
                             style={{ padding: '0.25rem 0.5rem', fontSize: '0.8rem', backgroundColor: '#ef4444', color: '#fff', border: 'none' }}
                           >
@@ -238,4 +238,3 @@ const DaftarLayanan = () => {
 };
 
 export default DaftarLayanan;
-

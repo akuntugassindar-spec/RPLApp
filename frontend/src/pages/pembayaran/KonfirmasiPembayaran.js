@@ -96,7 +96,7 @@ const KonfirmasiPembayaran = () => {
           <tbody>
             <tr>
               <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>No. Pesanan:</td>
-              <td style={{ fontWeight: 700, textAlign: 'right' }}>#{layanan.id}</td>
+              <td style={{ fontWeight: 700, textAlign: 'right' }}>#{layanan.nomor_pesanan || layanan.id}</td>
             </tr>
             <tr>
               <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>ID Transaksi:</td>

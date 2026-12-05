@@ -190,7 +190,7 @@ const TrackingKurir = () => {
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>
-        <p>Memuat sistem pelacakan kurir #${id}...</p>
+        <p>Memuat sistem pelacakan kurir...</p>
       </div>
     );
   }
@@ -251,7 +251,9 @@ const TrackingKurir = () => {
               {isKurirOrAdmin ? '← Kembali ke Detail' : '← Ke Dashboard'}
             </Link>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--dark)' }}>
-              {isKurirOrAdmin ? `Pelacakan Kurir & Kasir Pesanan #${id}` : `Pelacakan Kurir Pesanan #${id}`}
+              {isKurirOrAdmin
+                ? `Pelacakan Kurir & Kasir Pesanan #${layanan?.nomor_pesanan || id}`
+                : `Pelacakan Kurir Pesanan #${layanan?.nomor_pesanan || id}`}
             </h1>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>

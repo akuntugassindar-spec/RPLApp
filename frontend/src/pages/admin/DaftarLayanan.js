@@ -35,11 +35,11 @@ const DaftarLayanan = () => {
     }
   };
 
-  const handleDelete = async (itemId) => {
-    if (window.confirm('Apakah Anda yakin ingin menghapus pesanan #' + itemId + '? Data akan dihapus secara permanen.')) {
+  const handleDelete = async (itemId, nomorPesanan = itemId) => {
+    if (window.confirm('Apakah Anda yakin ingin menghapus pesanan #' + nomorPesanan + '? Data akan dihapus secara permanen.')) {
       try {
         await api.delete('/layanan/' + itemId);
-        alert('Pesanan #' + itemId + ' berhasil dihapus.');
+        alert('Pesanan #' + nomorPesanan + ' berhasil dihapus.');
         setLayananList((prev) => prev.filter((item) => (item.id || item._id) !== itemId));
       } catch (err) {
         console.error('Gagal menghapus pesanan:', err);
@@ -182,7 +182,7 @@ const DaftarLayanan = () => {
             <table className="table">
               <thead>
                 <tr>
-                  <th>ID</th>
+                  <th>No. Pesanan</th>
                   <th>Nama Pelanggan</th>
                   <th>Jenis Layanan</th>
                   <th>Detail Kacamata</th>
@@ -195,7 +195,7 @@ const DaftarLayanan = () => {
               <tbody>
                 {filteredLayanan.map((item, idx) => (
                   <tr key={item.id || item._id || idx}>
-                    <td style={{ fontWeight: 700 }}>#{item.id || item._id || idx + 1}</td>
+                    <td style={{ fontWeight: 700 }}>#{item.nomor_pesanan || item.id || item._id || idx + 1}</td>
                     <td>
                       <div>
                         <strong>
@@ -258,7 +258,7 @@ const DaftarLayanan = () => {
                             fontWeight: 600,
                             cursor: 'pointer'
                           }}
-                          onClick={() => handleDelete(item.id || item._id)}
+                          onClick={() => handleDelete(item.id || item._id, item.nomor_pesanan || item.id || item._id)}
                         >
                           Hapus
                         </button>

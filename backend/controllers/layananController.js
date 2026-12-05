@@ -969,7 +969,7 @@ const getAllLayanan = async (req, res) => {
 
       SELECT 
 
-        l.id, l.user_id, u.nama AS nama_pelanggan, u.email AS email_pelanggan,
+        l.id, urutan.nomor_pesanan, l.user_id, u.nama AS nama_pelanggan, u.email AS email_pelanggan,
 
         u.no_telepon AS no_telepon_pelanggan, l.jenis_layanan, l.keluhan, l.alamat,
 
@@ -988,6 +988,10 @@ const getAllLayanan = async (req, res) => {
         d.keterangan AS detail_keterangan
 
       FROM layanan l
+      JOIN (
+        SELECT id, ROW_NUMBER() OVER (ORDER BY id ASC) AS nomor_pesanan
+        FROM layanan
+      ) urutan ON urutan.id = l.id
 
       JOIN users u ON l.user_id = u.id
 
@@ -1043,7 +1047,7 @@ const getLayananById = async (req, res) => {
 
       `SELECT 
 
-        l.id, l.user_id, u.nama AS nama_pelanggan, u.email AS email_pelanggan,
+        l.id, urutan.nomor_pesanan, l.user_id, u.nama AS nama_pelanggan, u.email AS email_pelanggan,
 
         u.no_telepon AS no_telepon_pelanggan, l.jenis_layanan, l.keluhan, l.alamat,
 
@@ -1062,6 +1066,10 @@ const getLayananById = async (req, res) => {
         d.keterangan AS detail_keterangan
 
       FROM layanan l
+      JOIN (
+        SELECT id, ROW_NUMBER() OVER (ORDER BY id ASC) AS nomor_pesanan
+        FROM layanan
+      ) urutan ON urutan.id = l.id
 
       JOIN users u ON l.user_id = u.id
 
@@ -1097,7 +1105,7 @@ const getLayananById = async (req, res) => {
 
     const responseData = {
 
-      id: item.id, user_id: item.user_id, nama_pelanggan: item.nama_pelanggan,
+      id: item.id, nomor_pesanan: item.nomor_pesanan, user_id: item.user_id, nama_pelanggan: item.nama_pelanggan,
 
       email_pelanggan: item.email_pelanggan, no_telepon_pelanggan: item.no_telepon_pelanggan,
 
@@ -1710,9 +1718,13 @@ const getTrackingKurir = async (req, res) => {
 
     const [rows] = await db.query(
 
-      `SELECT l.*, u.nama AS nama_pelanggan, u.no_telepon AS no_telepon_pelanggan 
+      `SELECT l.*, urutan.nomor_pesanan, u.nama AS nama_pelanggan, u.no_telepon AS no_telepon_pelanggan
 
        FROM layanan l 
+       JOIN (
+         SELECT id, ROW_NUMBER() OVER (ORDER BY id ASC) AS nomor_pesanan
+         FROM layanan
+       ) urutan ON urutan.id = l.id
 
        JOIN users u ON l.user_id = u.id 
 
@@ -1927,6 +1939,7 @@ const getTrackingKurir = async (req, res) => {
       data: {
 
         layanan_id: parseInt(layananId, 10),
+        nomor_pesanan: item.nomor_pesanan,
 
         status_layanan: item.status,
 

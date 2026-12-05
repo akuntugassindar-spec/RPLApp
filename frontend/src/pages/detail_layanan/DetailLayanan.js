@@ -346,7 +346,7 @@ const DetailLayanan = () => {
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>
-        <p>Memuat rincian layanan #{id}...</p>
+        <p>Memuat rincian layanan...</p>
       </div>
     );
   }
@@ -371,7 +371,7 @@ const DetailLayanan = () => {
             Kembali
           </Link>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--dark)' }}>
-            Detail Pesanan #{layanan?.id || id}
+            Detail Pesanan #{layanan?.nomor_pesanan || id}
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -629,7 +629,7 @@ const DetailLayanan = () => {
       <div className="card" style={{ border: isLunas ? '2px solid #22c55e' : '2px solid #0284c7', backgroundColor: isLunas ? '#f0fdf4' : '#ffffff', marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)' }}>Pembayaran Layanan #{id}</h3>
+            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)' }}>Pembayaran Layanan #{layanan?.nomor_pesanan || id}</h3>
             <p style={{ margin: '0.4rem 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               Pembayaran hanya simulasi demo; tidak ada uang riil yang diproses atau diverifikasi.
             </p>
@@ -971,7 +971,7 @@ const DetailLayanan = () => {
                       {copiedText ? 'Tersalin!' : 'Salin'}
                     </button>
                   </div>
-                  <small style={{ color: '#64748b' }}>Atas Nama: <strong>OptikExpress - Layanan #{id}</strong></small>
+                  <small style={{ color: '#64748b' }}>Atas Nama: <strong>OptikExpress - Layanan #{layanan?.nomor_pesanan || id}</strong></small>
                 </div>
 
                 <button

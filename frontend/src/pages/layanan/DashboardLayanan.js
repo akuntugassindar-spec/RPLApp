@@ -154,7 +154,7 @@ const DashboardLayanan = () => {
             <table className="table" style={{ width: '100%', marginBottom: 0 }}>
               <thead>
                 <tr>
-                  <th style={{ width: '70px' }}>ID</th>
+                  <th style={{ width: '100px' }}>No. Pesanan</th>
                   <th>Layanan</th>
                   <th>Keluhan</th>
                   <th>Jadwal Jemput</th>
@@ -167,7 +167,7 @@ const DashboardLayanan = () => {
                 {layananList.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <strong>#{item.id}</strong>
+                      <strong>#{item.nomor_pesanan || item.id}</strong>
                     </td>
                     <td>
                       <div style={{ fontWeight: 700, textTransform: 'capitalize', color: '#0369a1' }}>
@@ -218,4 +218,3 @@ const DashboardLayanan = () => {
 };
 
 export default DashboardLayanan;
-

@@ -360,7 +360,7 @@ const DetailLayanan = () => {
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>
-        <p>Memuat rincian layanan #{id}...</p>
+        <p>Memuat rincian layanan...</p>
       </div>
     );
   }
@@ -385,7 +385,7 @@ const DetailLayanan = () => {
             Kembali
           </Link>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--dark)' }}>
-            Detail Pesanan #{layanan?.id || id}
+            Detail Pesanan #{layanan?.nomor_pesanan || id}
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -940,7 +940,7 @@ const DetailLayanan = () => {
                       {copiedText ? 'Tersalin!' : 'Salin'}
                     </button>
                   </div>
-                  <small style={{ color: '#64748b' }}>Atas Nama: <strong>OptikExpress - Layanan #{id}</strong></small>
+                  <small style={{ color: '#64748b' }}>Atas Nama: <strong>OptikExpress - Layanan #{layanan?.nomor_pesanan || id}</strong></small>
                 </div>
 
                 <button

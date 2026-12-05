@@ -24,7 +24,8 @@ const {
   VALID_STATUSES, VALID_JENIS_LAYANAN, VALID_METODE_PEMBAYARAN,
   COURIER_POOL, autoAssignCourier,
   geocodeJakartaTangerangAddress, geocodeSurabayaAddress, calculateDistanceKm, findNearestRandomCourier,
-  saveBase64Image, sendEmailNotification, sendWANotification, createLayanan, updateStatusLayanan
+  saveBase64Image, sendEmailNotification, sendWANotification, createLayanan, updateStatusLayanan,
+  getAllLayanan, getLayananById
 } = require('../controllers/layananController');
 
 after(async () => {
@@ -112,6 +113,80 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
     await createLayanan(req, res);
     assert.strictEqual(statusCode, 400);
     assert.match(jsonResponse.message, /Jenis layanan tidak valid/i);
+  });
+  it('getAllLayanan memberi nomor pesanan global sebelum memfilter pesanan pelanggan', async () => {
+    const originalQuery = db.query;
+    let executedQuery = '';
+    let statusCode = null;
+    let jsonResponse = null;
+    db.query = async (sql, params) => {
+      executedQuery = sql;
+      assert.deepStrictEqual(params, [42]);
+      return [[{ id: 90002, nomor_pesanan: 1 }]];
+    };
+
+    try {
+      await getAllLayanan(
+        { user: { role: 'pelanggan', id: 42 }, query: {} },
+        {
+          status(code) {
+            statusCode = code;
+            return this;
+          },
+          json(data) {
+            jsonResponse = data;
+            return this;
+          }
+        }
+      );
+
+      assert.strictEqual(statusCode, 200);
+      assert.strictEqual(jsonResponse.data[0].id, 90002);
+      assert.strictEqual(jsonResponse.data[0].nomor_pesanan, 1);
+      assert.match(executedQuery, /ROW_NUMBER\(\) OVER \(ORDER BY id ASC\) AS nomor_pesanan/);
+      assert.match(executedQuery, /l\.user_id = \?/);
+    } finally {
+      db.query = originalQuery;
+    }
+  });
+  it('getLayananById mengembalikan nomor pesanan tampilan tanpa mengubah ID internal', async () => {
+    const originalQuery = db.query;
+    db.query = async (sql, params) => {
+      if (sql.includes('FROM riwayat_status_layanan')) return [[]];
+      assert.deepStrictEqual(params, ['90002']);
+      return [[{
+        id: 90002,
+        nomor_pesanan: 1,
+        user_id: 42,
+        status: 'pengajuan',
+        kurir_lat: null,
+        kurir_lng: null
+      }]];
+    };
+
+    let statusCode = null;
+    let jsonResponse = null;
+    try {
+      await getLayananById(
+        { params: { id: '90002' }, user: { role: 'pelanggan', id: 42 } },
+        {
+          status(code) {
+            statusCode = code;
+            return this;
+          },
+          json(data) {
+            jsonResponse = data;
+            return this;
+          }
+        }
+      );
+
+      assert.strictEqual(statusCode, 200);
+      assert.strictEqual(jsonResponse.data.id, 90002);
+      assert.strictEqual(jsonResponse.data.nomor_pesanan, 1);
+    } finally {
+      db.query = originalQuery;
+    }
   });
   it('createLayanan harus mengembalikan konflik slot penuh dan melepas koneksi satu kali', async () => {
     const originalGetConnection = db.getConnection;

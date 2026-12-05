@@ -35,11 +35,11 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleDelete = async (itemId) => {
-    if (window.confirm('Apakah Anda yakin ingin menghapus pesanan #' + itemId + '? Data akan dihapus secara permanen.')) {
+  const handleDelete = async (itemId, nomorPesanan = itemId) => {
+    if (window.confirm('Apakah Anda yakin ingin menghapus pesanan #' + nomorPesanan + '? Data akan dihapus secara permanen.')) {
       try {
         await api.delete('/layanan/' + itemId);
-        alert('Pesanan #' + itemId + ' berhasil dihapus.');
+        alert('Pesanan #' + nomorPesanan + ' berhasil dihapus.');
         setLayananList((prev) => prev.filter((item) => (item.id || item._id) !== itemId));
       } catch (err) {
         console.error('Gagal menghapus pesanan:', err);
@@ -184,7 +184,7 @@ const AdminDashboard = () => {
             <table className="table">
               <thead>
                 <tr>
-                  <th>ID</th>
+                  <th>No. Pesanan</th>
                   <th>Pelanggan</th>
                   <th>Jenis Layanan</th>
                   <th>Jadwal Jemput</th>
@@ -195,7 +195,7 @@ const AdminDashboard = () => {
               <tbody>
                 {recentLayanan.map((item, idx) => (
                   <tr key={item.id || item._id || idx}>
-                    <td style={{ fontWeight: 700 }}>#{item.id || item._id || idx + 1}</td>
+                    <td style={{ fontWeight: 700 }}>#{item.nomor_pesanan || item.id || item._id || idx + 1}</td>
                     <td>
                       <div>
                         <strong>{item.pelanggan?.nama || item.nama_pelanggan || item.user?.nama || 'Pelanggan'}</strong>
@@ -227,7 +227,7 @@ const AdminDashboard = () => {
                           type="button"
                           className="btn btn-danger btn-sm"
                           style={{ height: '32px', minHeight: '32px', padding: '0 0.85rem', fontSize: '0.825rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', border: 'none', cursor: 'pointer' }}
-                          onClick={() => handleDelete(item.id || item._id)}
+                          onClick={() => handleDelete(item.id || item._id, item.nomor_pesanan || item.id || item._id)}
                         >
                           Hapus
                         </button>

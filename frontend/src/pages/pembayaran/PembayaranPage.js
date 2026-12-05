@@ -144,7 +144,7 @@ const PembayaranPage = () => {
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>
-        <p>Memuat rincian pembayaran #{id}...</p>
+        <p>Memuat rincian pembayaran...</p>
       </div>
     );
   }
@@ -169,7 +169,7 @@ const PembayaranPage = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
             <Link to={`/layanan/${id}`} className="btn btn-outline btn-sm">← Kembali ke Pesanan</Link>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--dark)' }}>
-              Pembayaran Layanan #{id}
+              Pembayaran Layanan #{layanan?.nomor_pesanan || id}
             </h1>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>
@@ -250,10 +250,10 @@ const PembayaranPage = () => {
           </h2>
           <p style={{ color: '#15803d', maxWidth: '500px', margin: '0 auto 1.5rem auto' }}>
             {paymentMode === 'midtrans-sandbox'
-              ? <>Midtrans mengonfirmasi pembayaran sandbox untuk pesanan #{id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>. Ini bukan pembayaran produksi.</>
+              ? <>Midtrans mengonfirmasi pembayaran sandbox untuk pesanan #{layanan?.nomor_pesanan || id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>. Ini bukan pembayaran produksi.</>
               : paymentMode === 'midtrans-production'
-                ? <>Midtrans mengonfirmasi pembayaran untuk pesanan #{id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>.</>
-                : <>Skenario demo untuk pesanan #{id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong> sudah dicatat. Tidak ada pembayaran riil yang diterima atau diverifikasi.</>}
+                ? <>Midtrans mengonfirmasi pembayaran untuk pesanan #{layanan?.nomor_pesanan || id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>.</>
+                : <>Skenario demo untuk pesanan #{layanan?.nomor_pesanan || id} sebesar <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong> sudah dicatat. Tidak ada pembayaran riil yang diterima atau diverifikasi.</>}
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link to={`/pembayaran/${id}/konfirmasi`} className="btn btn-primary">
