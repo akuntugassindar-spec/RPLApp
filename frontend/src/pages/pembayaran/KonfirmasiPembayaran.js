@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import api from '../../utils/api';
 
 /**
- * Halaman ringkasan pembayaran demo (bukan bukti transaksi uang riil).
+ * Halaman ringkasan pembayaran demo atau transaksi Midtrans yang terverifikasi.
  * Menampilkan referensi demo, informasi pelanggan, jenis layanan, dan tombol cetak.
  */
 const KonfirmasiPembayaran = () => {
@@ -11,7 +11,7 @@ const KonfirmasiPembayaran = () => {
   const [layanan, setLayanan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [paymentMode, setPaymentMode] = useState('demo');
+  const [paymentMode, setPaymentMode] = useState('unavailable');
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -19,7 +19,11 @@ const KonfirmasiPembayaran = () => {
       const res = await api.get(`/layanan/${id}`);
       setLayanan(res.data?.data || res.data);
       const configRes = await api.get('/payments/config');
-      setPaymentMode(configRes.data?.data?.mode || 'demo');
+      const mode = configRes.data?.data?.mode;
+      if (!['demo', 'midtrans-sandbox', 'midtrans-production'].includes(mode)) {
+        throw new Error('Mode pembayaran tidak valid.');
+      }
+      setPaymentMode(mode);
     } catch (err) {
       setError('Gagal memuat bukti pembayaran.');
     } finally {
@@ -30,6 +34,31 @@ const KonfirmasiPembayaran = () => {
   useEffect(() => {
     fetchDetail();
   }, [fetchDetail]);
+
+  useEffect(() => {
+    if (!paymentMode.startsWith('midtrans-') || layanan?.status_pembayaran !== 'menunggu_pembayaran') {
+      return undefined;
+    }
+
+    let attempts = 0;
+    const statusInterval = setInterval(async () => {
+      attempts += 1;
+      if (attempts > 60) {
+        clearInterval(statusInterval);
+        return;
+      }
+
+      try {
+        const res = await api.get(`/layanan/${id}`);
+        const updatedLayanan = res.data?.data || res.data;
+        setLayanan(updatedLayanan);
+      } catch (pollError) {
+        console.error('Gagal memperbarui status pembayaran Midtrans:', pollError);
+      }
+    }, 5000);
+
+    return () => clearInterval(statusInterval);
+  }, [id, paymentMode, layanan?.status_pembayaran]);
 
   const handleCetak = () => {
     window.print();
@@ -84,10 +113,14 @@ const KonfirmasiPembayaran = () => {
             {isLunas
               ? paymentMode === 'midtrans-production'
                 ? 'STATUS: LUNAS (MIDTRANS)'
-                : paymentMode === 'midtrans-sandbox' ? 'STATUS: LUNAS (SANDBOX, BUKAN PRODUKSI)' : 'STATUS: LUNAS (DEMO - TIDAK TERVERIFIKASI)'
+                : paymentMode === 'midtrans-sandbox'
+                  ? 'STATUS: LUNAS (SANDBOX, BUKAN PRODUKSI)'
+                  : paymentMode === 'demo' ? 'STATUS: LUNAS (DEMO - TIDAK TERVERIFIKASI)' : 'STATUS: LUNAS (MODE TIDAK DIKETAHUI)'
               : paymentMode === 'midtrans-production'
                 ? 'STATUS: MENUNGGU PEMBAYARAN'
-                : paymentMode === 'midtrans-sandbox' ? 'STATUS: BELUM LUNAS (SANDBOX)' : 'STATUS: BELUM LUNAS (DEMO)'}
+                : paymentMode === 'midtrans-sandbox'
+                  ? 'STATUS: BELUM LUNAS (SANDBOX)'
+                  : paymentMode === 'demo' ? 'STATUS: BELUM LUNAS (DEMO)' : 'STATUS: STATUS TIDAK DAPAT DIVERIFIKASI'}
           </div>
         </div>
 
@@ -111,7 +144,9 @@ const KonfirmasiPembayaran = () => {
               <td style={{ fontWeight: 600, textAlign: 'right' }}>{layanan.nama_pelanggan || layanan.pelanggan?.nama || '-'}</td>
             </tr>
             <tr>
-              <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>{paymentMode.startsWith('midtrans-') ? 'Metode Pembayaran:' : 'Metode Simulasi:'}</td>
+              <td style={{ color: 'var(--text-muted)', padding: '0.35rem 0' }}>
+                {paymentMode.startsWith('midtrans-') ? 'Metode Pembayaran:' : paymentMode === 'demo' ? 'Metode Simulasi:' : 'Mode Pembayaran:'}
+              </td>
               <td style={{ fontWeight: 700, textAlign: 'right', textTransform: 'uppercase' }}>{layanan.metode_pembayaran || 'Belum dipilih'}</td>
             </tr>
           </tbody>
@@ -145,7 +180,9 @@ const KonfirmasiPembayaran = () => {
               ? 'Ini adalah bukti transaksi sandbox untuk pengujian, bukan bukti pembayaran produksi.'
               : paymentMode === 'midtrans-production'
                 ? 'Pembayaran dikonfirmasi oleh Midtrans.'
-                : 'Ini adalah invoice demo, bukan bukti pembayaran riil.'}
+                : paymentMode === 'demo'
+                  ? 'Ini adalah invoice demo, bukan bukti pembayaran riil.'
+                  : 'Mode pembayaran belum dapat diverifikasi; status ini bukan konfirmasi pembayaran.'}
           </p>
           <p style={{ margin: '0.25rem 0 0 0' }}>Terima kasih atas kepercayaan Anda kepada OptikExpress.</p>
         </div>

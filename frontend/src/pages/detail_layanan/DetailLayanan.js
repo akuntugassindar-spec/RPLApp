@@ -20,6 +20,8 @@ const DetailLayanan = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [copiedText, setCopiedText] = useState(false);
+  const [paymentMode, setPaymentMode] = useState('unavailable');
+  const [paymentConfigError, setPaymentConfigError] = useState('');
 
   // Tracking kurir GPS
   const [trackingData, setTrackingData] = useState(null);
@@ -70,6 +72,20 @@ const DetailLayanan = () => {
     } catch (err) {
       console.error('Gagal mengambil detail layanan:', err);
       setError('Gagal memuat detail layanan. Pastikan ID pesanan valid dan Anda memiliki akses.');
+    }
+
+    try {
+      const configResponse = await api.get('/payments/config');
+      const mode = configResponse.data?.data?.mode;
+      if (!['demo', 'midtrans-sandbox', 'midtrans-production'].includes(mode)) {
+        throw new Error('Server mengembalikan mode pembayaran yang tidak valid.');
+      }
+      setPaymentMode(mode);
+      setPaymentConfigError('');
+    } catch (configError) {
+      console.error('Gagal mengambil konfigurasi pembayaran:', configError);
+      setPaymentMode('unavailable');
+      setPaymentConfigError('Konfigurasi pembayaran tidak tersedia. Coba lagi atau hubungi administrator.');
     } finally {
       setLoading(false);
     }
@@ -631,11 +647,17 @@ const DetailLayanan = () => {
           <div>
             <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)' }}>Pembayaran Layanan #{layanan?.nomor_pesanan || id}</h3>
             <p style={{ margin: '0.4rem 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-              Pembayaran hanya untuk demo; tidak ada uang riil yang diproses atau diverifikasi.
+              {paymentMode === 'midtrans-production'
+                ? 'Pembayaran QRIS dinamis diproses dan diverifikasi oleh Midtrans.'
+                : paymentMode === 'midtrans-sandbox'
+                  ? 'Checkout QRIS Midtrans Sandbox untuk pengujian; tidak ada uang sungguhan yang diproses.'
+                  : paymentMode === 'demo'
+                    ? 'Pembayaran hanya untuk demo; tidak ada uang riil yang diproses atau diverifikasi.'
+                    : paymentConfigError}
             </p>
             {transactionId && (
               <small style={{ display: 'block', marginTop: '0.4rem', color: 'var(--text-muted)' }}>
-                Referensi demo: <code>{transactionId}</code>
+                {paymentMode === 'demo' ? 'Referensi demo:' : 'ID transaksi:'} <code>{transactionId}</code>
               </small>
             )}
           </div>
@@ -644,18 +666,28 @@ const DetailLayanan = () => {
               Rp {Number(totalBiaya).toLocaleString('id-ID')}
             </strong>
             <span className={`badge ${isLunas ? 'badge-selesai' : 'badge-pending'}`}>
-              {isLunas ? 'LUNAS (DEMO)' : 'BELUM LUNAS'}
+              {isLunas
+                ? paymentMode === 'demo' ? 'LUNAS (DEMO)' : paymentMode === 'unavailable' ? 'LUNAS' : 'LUNAS (MIDTRANS)'
+                : 'BELUM LUNAS'}
             </span>
           </div>
         </div>
         <div style={{ marginTop: '1rem' }}>
-          {isLunas ? (
+          {paymentMode === 'unavailable' ? (
+            <div className="alert alert-danger" role="alert">
+              {paymentConfigError || 'Pembayaran tidak dapat disiapkan karena konfigurasi belum tersedia.'}
+            </div>
+          ) : isLunas ? (
             <Link to={`/pembayaran/${id}/konfirmasi`} className="btn btn-outline">
-              Lihat Ringkasan Pembayaran Demo
+              {paymentMode === 'demo' ? 'Lihat Ringkasan Pembayaran Demo' : 'Lihat Bukti Pembayaran'}
             </Link>
           ) : (
             <Link to={`/pembayaran/${id}`} className="btn btn-primary">
-              Buka Simulasi Pembayaran
+              {paymentMode === 'midtrans-production'
+                ? 'Bayar dengan QRIS Midtrans'
+                : paymentMode === 'midtrans-sandbox'
+                  ? 'Buka Checkout QRIS Sandbox'
+                  : 'Buka Pembayaran Demo'}
             </Link>
           )}
         </div>

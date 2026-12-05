@@ -17,6 +17,7 @@
 const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../config/db');
+const paymentController = require('../controllers/paymentController');
 
 const {
   VALID_METODE_PEMBAYARAN,
@@ -63,6 +64,47 @@ describe('User Story #5: Pembayaran Gateway & Live Tracking Kurir', () => {
     } finally {
       if (originalMode === undefined) delete process.env.PAYMENT_MODE;
       else process.env.PAYMENT_MODE = originalMode;
+    }
+  });
+
+  it('Meneruskan checkout mode Midtrans produksi ke gateway, bukan membuat pembayaran demo', async () => {
+    const originalEnv = {
+      mode: process.env.PAYMENT_MODE,
+      nodeEnv: process.env.NODE_ENV,
+      enabled: process.env.PAYMENT_ENABLE_LIVE,
+      frontendUrl: process.env.FRONTEND_URL
+    };
+    const originalCheckout = paymentController.createMidtransCheckout;
+    let checkoutCalled = false;
+    process.env.PAYMENT_MODE = 'midtrans-production';
+    process.env.NODE_ENV = 'production';
+    process.env.PAYMENT_ENABLE_LIVE = 'true';
+    process.env.FRONTEND_URL = 'https://shop.example.test';
+    paymentController.createMidtransCheckout = async (_req, res) => {
+      checkoutCalled = true;
+      return res.status(200).json({ success: true, data: { mode: 'midtrans-production' } });
+    };
+    const res = mockRes();
+
+    try {
+      await prosesPembayaran(
+        { params: { id: 14 }, body: { metode_pembayaran: 'qris' }, user: { id: 2, role: 'pelanggan' } },
+        res
+      );
+      assert.strictEqual(checkoutCalled, true);
+      assert.strictEqual(res.getStatus(), 200);
+      assert.strictEqual(res.getJson().data.mode, 'midtrans-production');
+    } finally {
+      paymentController.createMidtransCheckout = originalCheckout;
+      for (const [key, value] of Object.entries({
+        PAYMENT_MODE: originalEnv.mode,
+        NODE_ENV: originalEnv.nodeEnv,
+        PAYMENT_ENABLE_LIVE: originalEnv.enabled,
+        FRONTEND_URL: originalEnv.frontendUrl
+      })) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 

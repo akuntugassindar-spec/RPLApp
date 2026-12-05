@@ -83,7 +83,7 @@ const createSnapTransaction = async ({ orderId, grossAmount, customerDetails, fi
       },
       customer_details: customerDetails,
       callbacks: { finish: finishUrl },
-      enabled_payments: ['qris', 'bank_transfer', 'gopay', 'shopeepay']
+      enabled_payments: ['qris']
     })
   });
   if (!response?.token || !response?.redirect_url) {

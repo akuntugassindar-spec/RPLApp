@@ -1475,7 +1475,7 @@ const prosesPembayaran = async (req, res) => {
 
   try {
 
-    if (getPaymentMode() === 'midtrans-sandbox') {
+    if (getPaymentMode() !== 'demo') {
       return paymentController.createMidtransCheckout(req, res);
     }
 

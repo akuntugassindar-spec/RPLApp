@@ -4,7 +4,7 @@ import api from '../../utils/api';
 import SuccessOverlay from '../../components/SuccessOverlay';
 
 /**
- * Halaman pembayaran demo atau checkout Midtrans Sandbox, sesuai konfigurasi server.
+ * Halaman pembayaran demo atau checkout QRIS Midtrans, sesuai konfigurasi server.
  */
 const PembayaranPage = () => {
   const { id } = useParams();
@@ -16,7 +16,7 @@ const PembayaranPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [copied, setCopied] = useState('');
-  const [paymentMode, setPaymentMode] = useState('demo');
+  const [paymentMode, setPaymentMode] = useState('unavailable');
 
   // Pilihan metode pembayaran
   const [metode, setMetode] = useState('qris');
@@ -32,7 +32,10 @@ const PembayaranPage = () => {
       const data = res.data?.data || res.data;
       setLayanan(data);
       const configRes = await api.get('/payments/config');
-      const mode = configRes.data?.data?.mode || 'demo';
+      const mode = configRes.data?.data?.mode;
+      if (!['demo', 'midtrans-sandbox', 'midtrans-production'].includes(mode)) {
+        throw new Error('Server mengembalikan mode pembayaran yang tidak valid.');
+      }
       setPaymentMode(mode);
 
       if (data) {
@@ -63,7 +66,8 @@ const PembayaranPage = () => {
         }
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat atau menyiapkan tagihan demo.');
+      setPaymentMode('unavailable');
+      setError(err.response?.data?.message || err.message || 'Gagal memuat konfigurasi pembayaran atau tagihan.');
     } finally {
       setLoading(false);
     }
@@ -124,13 +128,13 @@ const PembayaranPage = () => {
     try {
       const res = await api.post(`/layanan/${id}/pembayaran`, {});
       const data = res.data?.data;
-      if (!data?.redirect_url || data.mode !== 'midtrans-sandbox') {
-        throw new Error('Server tidak mengembalikan checkout Midtrans Sandbox.');
+      if (!data?.redirect_url || data.mode !== paymentMode) {
+        throw new Error('Server tidak mengembalikan checkout QRIS Midtrans yang valid.');
       }
       setTransactionId(data.transaction_id);
       window.location.assign(data.redirect_url);
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Gagal membuka checkout Midtrans Sandbox.');
+      setError(err.response?.data?.message || err.message || 'Gagal membuka checkout QRIS Midtrans.');
       setProcessing(false);
     }
   };
@@ -264,17 +268,23 @@ const PembayaranPage = () => {
             </Link>
           </div>
         </div>
-      ) : paymentMode === 'midtrans-sandbox' ? (
+      ) : paymentMode.startsWith('midtrans-') ? (
         <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
-          <h3 className="card-title">Checkout Midtrans Sandbox</h3>
+          <h3 className="card-title">
+            {paymentMode === 'midtrans-production' ? 'Pembayaran QRIS Midtrans' : 'Checkout QRIS Midtrans Sandbox'}
+          </h3>
           <p style={{ color: 'var(--text-muted)' }}>
-            Klik untuk membuka halaman checkout Midtrans Sandbox. Pilihan pembayaran yang tersedia ditentukan oleh konfigurasi akun sandbox.
+            {paymentMode === 'midtrans-production'
+              ? 'Midtrans akan membuat QRIS dinamis sesuai nominal tagihan. Status lunas diperbarui otomatis setelah pembayaran diverifikasi melalui notifikasi Midtrans.'
+              : 'Buka checkout Sandbox untuk menguji alur QRIS. Transaksi Sandbox tidak menerima uang sungguhan.'}
           </p>
           <button type="button" onClick={handleStartMidtransCheckout} disabled={processing} className="btn btn-primary">
-            {processing ? 'Menyiapkan checkout...' : 'Lanjutkan ke Checkout Sandbox'}
+            {processing
+              ? 'Menyiapkan QRIS...'
+              : paymentMode === 'midtrans-production' ? 'Buat QRIS & Bayar' : 'Lanjutkan ke Checkout Sandbox'}
           </button>
         </div>
-      ) : (
+      ) : paymentMode === 'demo' ? (
         <div className="card">
           <h3 className="card-title" style={{ fontSize: '1.2rem', marginBottom: '1.25rem' }}>
             Pilih Metode Pembayaran
@@ -453,6 +463,10 @@ const PembayaranPage = () => {
               {processing ? 'Memproses...' : 'Demo: Catat Pembayaran LUNAS'}
             </button>
           </div>
+        </div>
+      ) : (
+        <div className="alert alert-danger">
+          Mode pembayaran tidak tersedia. Coba muat ulang halaman atau hubungi administrator sebelum membayar.
         </div>
       )}
     </div>

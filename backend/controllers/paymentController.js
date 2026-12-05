@@ -71,10 +71,17 @@ const createMidtransCheckout = async (req, res) => {
       [layananId]
     );
     const pending = pendingRows[0];
-    const amount = Number(order.total_biaya) > 0 ? Number(order.total_biaya) : 150000;
+    const amount = Number(order.total_biaya);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      await connection.rollback();
+      return res.status(409).json({
+        success: false,
+        message: 'Nominal tagihan belum valid. Admin harus menetapkan biaya sebelum pembayaran dibuat.'
+      });
+    }
 
     const transactionPrefix = isProduction() ? 'MIDTRANS-PRD-' : 'MIDTRANS-SBX-';
-    const gatewayMethod = mode;
+    const gatewayMethod = 'qris';
     if (pending?.id_transaksi.startsWith(transactionPrefix)) {
       if (Number(pending.nominal) !== amount) {
         await connection.rollback();
@@ -84,7 +91,7 @@ const createMidtransCheckout = async (req, res) => {
         await connection.commit();
         return res.json({
           success: true,
-          message: 'Checkout sandbox Midtrans masih aktif.',
+          message: 'Checkout Midtrans masih aktif.',
           data: {
             mode,
             transaction_id: pending.id_transaksi,
@@ -143,8 +150,8 @@ const createMidtransCheckout = async (req, res) => {
     return res.json({
       success: true,
       message: isProduction()
-        ? 'Checkout Midtrans siap.'
-        : 'Checkout sandbox Midtrans siap. Gunakan metode dan data uji dari dashboard Midtrans.',
+        ? 'Checkout QRIS Midtrans siap.'
+        : 'Checkout QRIS Midtrans Sandbox siap. Gunakan data uji dari dashboard Midtrans.',
       data: {
         mode,
         transaction_id: transactionId,

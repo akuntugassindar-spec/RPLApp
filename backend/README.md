@@ -76,9 +76,9 @@ Gunakan **Server Key Sandbox** dari dashboard Midtrans, jangan pernah mengirim/c
 https://<alamat-tunnel>/api/payments/midtrans/notification
 ```
 
-Endpoint checkout membuat sesi Snap sandbox. Status pembayaran hanya diubah oleh webhook yang signature-nya valid dan statusnya telah diperiksa kembali ke Midtrans. Konfirmasi manual demo dinonaktifkan saat mode sandbox. COD tetap hanya skenario demo; Sandbox bukan transaksi produksi.
+Endpoint checkout membuat sesi Snap dengan QRIS saja. Status pembayaran hanya diubah oleh webhook yang signature-nya valid dan statusnya telah diperiksa kembali ke Midtrans. Konfirmasi manual demo dinonaktifkan saat mode Sandbox maupun produksi. COD tetap hanya skenario demo; Sandbox bukan transaksi produksi.
 
-Kode memiliki guard produksi terpisah, tetapi aplikasi belum siap diluncurkan ke produksi hanya dengan mengubah env. Aktivasi memerlukan merchant yang sudah disetujui, domain publik HTTPS, webhook produksi, `NODE_ENV=production`, `PAYMENT_MODE=midtrans-production`, `PAYMENT_ENABLE_LIVE=true`, `MIDTRANS_PRODUCTION_SERVER_KEY` di secret manager, dan deployment production yang diamankan (database user non-root, secret JWT kuat, CORS terbatas, TLS, backup, monitoring). Jangan menaruh key produksi di repo atau Docker Compose lokal. Jangan aktifkan live sebelum sandbox dan review operasi/keamanan selesai.
+Integrasi produksi tersedia melalui checkout QRIS dinamis Midtrans. Aktivasi memerlukan merchant yang sudah disetujui, domain publik HTTPS, webhook produksi di `/api/payments/midtrans/notification`, `NODE_ENV=production`, `PAYMENT_MODE=midtrans-production`, `PAYMENT_ENABLE_LIVE=true`, serta `MIDTRANS_PRODUCTION_SERVER_KEY` yang disimpan di secret manager. Backend membuat QRIS sesuai nominal tagihan dan status lunas hanya diperbarui setelah notifikasi tervalidasi dan status transaksi diperiksa kembali ke Midtrans. Siapkan deployment production yang diamankan (database user non-root, secret JWT kuat, CORS terbatas, TLS, backup, monitoring). Jangan menaruh key produksi di repo atau Docker Compose lokal; uji Sandbox dan tinjau kesiapan operasional sebelum aktivasi.
 
 ---
 
@@ -121,10 +121,10 @@ Kode memiliki guard produksi terpisah, tetapi aplikasi belum siap diluncurkan ke
 - `PUT /api/layanan/:id/status` - Memperbarui status pengerjaan, biaya, & kurir *(Staff Auth: Admin & Kurir)*
   - Transisi wajib berurutan: `pengajuan` → `dijadwalkan` → `diambil` → `diproses` → `diantar` → `selesai`; lompatan ditolak dengan HTTP 409.
   - Transisi status dan catatan audit disimpan dalam satu transaksi. Detail layanan mengembalikan `riwayat_status`.
-- `POST /api/layanan/:id/pembayaran` - Mode `demo`: membuat transaksi simulasi; mode `midtrans-sandbox`: membuat checkout Snap sandbox.
+- `POST /api/layanan/:id/pembayaran` - Mode `demo`: membuat transaksi simulasi; mode Midtrans: membuat checkout QRIS (dinamis untuk produksi).
 - `POST /api/layanan/:id/pembayaran/konfirmasi` - Menandai tagihan demo lunas; ditolak pada mode sandbox.
 - `GET /api/payments/config` - Mengembalikan mode pembayaran aktif tanpa mengekspos kredensial.
-- `POST /api/payments/midtrans/notification` - Webhook publik sandbox; memvalidasi signature dan memeriksa status transaksi ke Midtrans.
+- `POST /api/payments/midtrans/notification` - Webhook publik Midtrans; memvalidasi signature dan memeriksa status transaksi ke Midtrans sebelum memperbarui pembayaran.
 - `GET /api/layanan/:id/tracking` - Mengambil lokasi tersimpan dan estimasi demo; bukan aliran GPS langsung/kontinu.
 - `PUT /api/layanan/:id/tracking` - Menyimpan snapshot koordinat & status perjalanan yang dikirim staff *(Admin/Kurir)*. Koordinat fallback di UI dapat berupa data contoh.
 - `POST /api/layanan/reset-urutan` - Merapikan nomor urut ID pesanan mulai dari #1 *(Khusus Admin)*

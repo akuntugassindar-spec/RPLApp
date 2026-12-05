@@ -94,6 +94,7 @@ describe('Midtrans Sandbox service', () => {
       const payload = JSON.parse(request.options.body);
       assert.strictEqual(payload.transaction_details.gross_amount, 150000);
       assert.strictEqual(payload.callbacks.finish, 'http://localhost:3000/pembayaran/10/konfirmasi');
+      assert.deepStrictEqual(payload.enabled_payments, ['qris']);
     } finally {
       global.fetch = originalFetch;
       if (originalMode === undefined) delete process.env.PAYMENT_MODE;
@@ -118,8 +119,10 @@ describe('Midtrans Sandbox service', () => {
     process.env.FRONTEND_URL = 'https://shop.example.test';
     process.env.MIDTRANS_PRODUCTION_SERVER_KEY = 'production-server-key';
     let requestUrl;
-    global.fetch = async (url) => {
+    let requestBody;
+    global.fetch = async (url, options) => {
       requestUrl = url;
+      requestBody = JSON.parse(options.body);
       return {
         ok: true,
         async json() {
@@ -137,6 +140,7 @@ describe('Midtrans Sandbox service', () => {
       });
       assert.strictEqual(checkout.token, 'production-token');
       assert.match(requestUrl, /^https:\/\/app\.midtrans\.com\/snap\/v1\/transactions$/);
+      assert.deepStrictEqual(requestBody.enabled_payments, ['qris']);
     } finally {
       global.fetch = originalFetch;
       for (const [key, value] of Object.entries({
