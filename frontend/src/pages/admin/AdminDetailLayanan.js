@@ -505,8 +505,8 @@ const AdminDetailLayanan = () => {
                 onChange={(e) => setStatusDipilih(e.target.value)}
                 required
               >
-                {[layanan?.status, ...(layanan?.status_berikutnya || [])].filter(Boolean).map((status) => (
-                  <option key={status} value={status}>{STATUS_LABELS[status] || status} ({status})</option>
+                {Object.entries(STATUS_LABELS).map(([status, label]) => (
+                  <option key={status} value={status}>{label} ({status})</option>
                 ))}
               </select>
             </div>
