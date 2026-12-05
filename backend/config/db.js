@@ -34,7 +34,7 @@ if (process.env.DB_SSL === 'true') {
 const pool = mysql.createPool(dbConfig);
 
 const ensureTrackingStatusCapacity = async (connection) => {
-  await connection.query('ALTER TABLE layanan MODIFY COLUMN tracking_status TEXT');
+  await connection.query('ALTER TABLE layanan MODIFY COLUMN tracking_status VARCHAR(1000) DEFAULT NULL');
 };
 
 // Fungsi untuk memastikan kolom-kolom fitur baru telah tersedia pada tabel
@@ -57,7 +57,7 @@ const ensureTableColumns = async (connection) => {
     { name: 'kurir_telepon', type: 'VARCHAR(20) DEFAULT NULL' },
     { name: 'kurir_lat', type: 'DECIMAL(10,8) DEFAULT NULL' },
     { name: 'kurir_lng', type: 'DECIMAL(11,8) DEFAULT NULL' },
-    { name: 'tracking_status', type: 'TEXT' },
+    { name: 'tracking_status', type: 'VARCHAR(1000) DEFAULT NULL' },
   ];
 
   for (const col of columnsToAdd) {
