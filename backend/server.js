@@ -27,8 +27,8 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 
 // Inisialisasi koneksi database
-
-require('./config/db');
+const db = require('./config/db');
+db.ready = db.initialize();
 
 
 
@@ -137,6 +137,26 @@ app.get('/api/health', (req, res) => {
 
 });
 
+app.use('/api', async (req, res, next) => {
+  try {
+    const initialization = await db.ready;
+    if (!initialization.ready) {
+      const error = initialization.error;
+      console.error('[Database Readiness Error]:', error.code || error.message);
+      return res.status(503).json({
+        success: false,
+        message: 'Layanan sementara tidak tersedia karena database belum siap.'
+      });
+    }
+    next();
+  } catch (error) {
+    console.error('[Database Readiness Error]:', error.code || error.message);
+    res.status(503).json({
+      success: false,
+      message: 'Layanan sementara tidak tersedia karena database belum siap.'
+    });
+  }
+});
 
 
 // Pendaftaran Endpoint Rute API

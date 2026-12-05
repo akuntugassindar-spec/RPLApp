@@ -56,6 +56,8 @@ JWT_EXPIRES_IN=24h
 
 Server akan aktif di: `http://localhost:5000`
 
+Endpoint API menunggu koneksi dan inisialisasi skema database selesai sebelum diproses. Jika database tidak tersedia atau migrasi skema gagal, endpoint `/api/*` mengembalikan HTTP 503; periksa koneksi MySQL dan jalankan impor skema sebelum mencoba kembali. Endpoint `/api/health` hanya memeriksa bahwa proses API aktif.
+
 ### 6. Pembayaran Midtrans Sandbox (Opsional)
 
 Mode default adalah `PAYMENT_MODE=demo`; konfirmasi demo tidak membuktikan pembayaran nyata. Untuk menguji Midtrans Sandbox, isi environment backend (atau root `.env` jika menggunakan Docker Compose) dengan:

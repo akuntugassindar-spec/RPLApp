@@ -60,10 +60,7 @@ const ensureTableColumns = async (connection) => {
     try {
       await connection.query(`ALTER TABLE layanan ADD COLUMN ${col.name} ${col.type}`);
     } catch (err) {
-      // Error code 1060 / ER_DUP_FIELDNAME diabaikan karena kolom sudah ada
-      if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') {
-        // Kolom belum ada atau error lainnya
-      }
+      if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') throw err;
     }
   }
 
@@ -115,21 +112,29 @@ const ensureTableColumns = async (connection) => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
   } catch (tableErr) {
-    // Abaikan jika tabel sudah ada atau ada constraint issue
+    console.error('[Database Migration Error] Gagal memastikan tabel pendukung:', tableErr.message);
+    throw tableErr;
   }
+
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS detail_layanan (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      layanan_id INT NOT NULL,
+      jenis_kacamata VARCHAR(100) NOT NULL,
+      detail_perbaikan TEXT,
+      keterangan TEXT,
+      CONSTRAINT fk_detail_layanan FOREIGN KEY (layanan_id) REFERENCES layanan(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `);
 
   try {
     await connection.query('ALTER TABLE pembayaran ADD COLUMN gateway_redirect_url TEXT DEFAULT NULL');
   } catch (err) {
-    if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') {
-      console.error('[Database Migration Error] Gagal menambahkan gateway_redirect_url:', err.message);
-    }
+    if (err.errno !== 1060 && err.code !== 'ER_DUP_FIELDNAME') throw err;
   }
 
   // Pastikan role enum pada tabel users mendukung 'kurir'
-  try {
-    await connection.query("ALTER TABLE users MODIFY COLUMN role ENUM('pelanggan', 'admin', 'kurir') DEFAULT 'pelanggan'");
-  } catch (err) {}
+  await connection.query("ALTER TABLE users MODIFY COLUMN role ENUM('pelanggan', 'admin', 'kurir') DEFAULT 'pelanggan'");
 
   // Pastikan akun seed demo kurir (kurir123) selalu tersedia dan ter-update
   try {
@@ -165,18 +170,29 @@ const ensureTableColumns = async (connection) => {
 
 // Fungsi untuk menguji koneksi ke database saat server dijalankan
 const testConnection = async () => {
+  let connection;
   try {
-    const connection = await pool.getConnection();
+    connection = await pool.getConnection();
     console.log(`[Database] Berhasil terhubung ke database MySQL: ${process.env.DB_NAME || 'db_kacamata'}`);
     await ensureTableColumns(connection);
-    connection.release();
   } catch (error) {
-    console.error('[Database Error] Gagal terhubung ke database MySQL:', error.message);
-    console.error('Pastikan layanan MySQL (XAMPP/Laragon) aktif dan database telah diimpor.');
+    console.error('[Database Error] Inisialisasi database gagal:', error.message);
+    throw error;
+  } finally {
+    if (connection) connection.release();
   }
 };
 
-// Jalankan pengujian koneksi
-testConnection();
+let initializationPromise;
+
+pool.initialize = () => {
+  if (!initializationPromise) {
+    initializationPromise = testConnection().then(
+      () => ({ ready: true }),
+      (error) => ({ ready: false, error })
+    );
+  }
+  return initializationPromise;
+};
 
 module.exports = pool;

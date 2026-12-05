@@ -115,6 +115,74 @@ describe('Pengujian Fitur 1: Manajemen & Validasi Layanan (Service Management)',
       global.fetch = originalFetch;
     }
   });
+  it('createLayanan harus menyimpan pengajuan valid beserta detail dan riwayat', async () => {
+    const originalGetConnection = db.getConnection;
+    const originalFetch = global.fetch;
+    const queries = [];
+    let statusCode = null;
+    let jsonResponse = null;
+    let commitCount = 0;
+    let releaseCount = 0;
+
+    db.getConnection = async () => ({
+      async beginTransaction() {},
+      async query(sql) {
+        queries.push(sql);
+        if (sql.includes('SELECT COUNT(*)')) return [[{ count: 0 }]];
+        if (sql.includes('INSERT INTO layanan')) return [{ insertId: 321 }];
+        if (sql.includes('INSERT INTO detail_layanan')) return [{ insertId: 654 }];
+        return [{}];
+      },
+      async commit() {
+        commitCount += 1;
+      },
+      async rollback() {},
+      release() {
+        releaseCount += 1;
+      }
+    });
+    global.fetch = async () => {
+      throw new Error('Network disabled for test');
+    };
+
+    try {
+      const req = {
+        user: { id: 1, nama: 'Pelanggan' },
+        body: {
+          jenis_layanan: 'perbaikan',
+          jenis_kacamata: 'Bridges Eyewear',
+          keluhan: 'Frame rusak',
+          detail_perbaikan: 'R-1.50, Cyl-2.00',
+          alamat: 'Menteng, Jakarta Pusat',
+          tanggal_jemput: '2026-12-06',
+          jam_jemput: '10:00'
+        }
+      };
+      const res = {
+        status(code) {
+          statusCode = code;
+          return this;
+        },
+        json(data) {
+          jsonResponse = data;
+          return this;
+        }
+      };
+
+      await createLayanan(req, res);
+
+      assert.strictEqual(statusCode, 201);
+      assert.strictEqual(jsonResponse.success, true);
+      assert.strictEqual(jsonResponse.data.id, 321);
+      assert.strictEqual(jsonResponse.data.detail_layanan.id, 654);
+      assert.ok(queries.some((sql) => sql.includes('INSERT INTO riwayat_status_layanan')));
+      assert.strictEqual(commitCount, 1);
+      assert.strictEqual(releaseCount, 1);
+    } finally {
+      db.getConnection = originalGetConnection;
+      global.fetch = originalFetch;
+    }
+  });
   it('updateStatusLayanan harus menolak jika status kosong (HTTP 400)', async () => {
     let statusCode = null, jsonResponse = null;
     const req = { params: { id: 10 }, body: {} };
