@@ -329,16 +329,25 @@ const PembayaranPage = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
-                  <div style={{ width: '100%', maxWidth: '420px', padding: '1.5rem', background: '#fff', borderRadius: '12px', border: '1px dashed #f59e0b', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#92400e' }}>
-                      {paymentDetail?.demo_reference || 'Menyiapkan referensi demo...'}
+                  <div style={{ width: '100%', maxWidth: '620px', padding: '1rem', background: '#fff', borderRadius: '12px', border: '1px dashed #f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '1.25rem' }}>
+                    <img
+                      src="/images/qris-simulasi.svg"
+                      alt="Ilustrasi QRIS simulasi, bukan kode pembayaran dan tidak dapat dipindai"
+                      width="180"
+                      height="210"
+                      style={{ width: '180px', height: '210px', objectFit: 'contain' }}
+                    />
+                    <div style={{ textAlign: 'center', maxWidth: '300px' }}>
+                      <div style={{ fontSize: '1rem', fontWeight: 800, color: '#92400e' }}>
+                        {paymentDetail?.demo_reference || 'Menyiapkan referensi demo...'}
+                      </div>
+                      <div style={{ marginTop: '0.5rem', color: '#475569' }}>
+                        Nominal skenario: <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>
+                      </div>
+                      <small style={{ display: 'block', marginTop: '0.5rem', color: '#92400e' }}>
+                        Gambar ini hanya ilustrasi. Tidak ada QR pembayaran atau NMID merchant.
+                      </small>
                     </div>
-                    <div style={{ marginTop: '0.5rem', color: '#475569' }}>
-                      Nominal skenario: <strong>Rp {totalBayar.toLocaleString('id-ID')}</strong>
-                    </div>
-                    <small style={{ display: 'block', marginTop: '0.5rem', color: '#92400e' }}>
-                      Tidak ada QR pembayaran atau NMID merchant.
-                    </small>
                   </div>
                 </div>
 
