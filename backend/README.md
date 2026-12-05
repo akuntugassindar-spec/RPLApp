@@ -44,6 +44,8 @@ JWT_SECRET=super_secret_jwt_kacamata_key_2026_universitas
 JWT_EXPIRES_IN=24h
 ```
 
+Untuk deployment Vercel yang memakai TiDB Cloud, set `DB_HOST`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME` di Environment Variables Vercel. Jika `DB_PORT` tidak disetel, backend memakai port TiDB `4000` dan TLS aktif otomatis; `DB_SSL=false` hanya untuk database lain yang memang tidak memakai TLS. Pengembangan lokal tetap memakai port MySQL `3306` secara default.
+
 ### 5. Jalankan Server
 - **Mode Development (Hot-Reload dengan Nodemon):**
   ```bash

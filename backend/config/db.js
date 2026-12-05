@@ -10,6 +10,9 @@ const dotenv = require('dotenv');
 const path = require('path');
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
+const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+const configuredDbPort = Number.parseInt(process.env.DB_PORT, 10);
+
 // Buat pool koneksi database MySQL
 // Konfigurasi SSL diaktifkan untuk koneksi ke TiDB Cloud (production)
 const dbConfig = {
@@ -17,7 +20,7 @@ const dbConfig = {
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'db_kacamata',
-  port: parseInt(process.env.DB_PORT, 10) || 3306,
+  port: configuredDbPort || (isVercel ? 4000 : 3306),
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
@@ -26,8 +29,8 @@ const dbConfig = {
   keepAliveInitialDelay: 10000
 };
 
-// Aktifkan SSL jika variabel DB_SSL=true (diperlukan oleh TiDB Cloud Serverless)
-if (process.env.DB_SSL === 'true') {
+// TiDB Cloud requires TLS; Vercel can opt out only for a non-TiDB database.
+if (process.env.DB_SSL === 'true' || (isVercel && process.env.DB_SSL !== 'false')) {
   dbConfig.ssl = { rejectUnauthorized: true };
 }
 
